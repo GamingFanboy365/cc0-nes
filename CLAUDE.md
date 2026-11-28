@@ -68,3 +68,9 @@ be either **original work written for this repo** or **already public domain / C
 ### Contributions
 - Anything contributed is released under CC0. Contributors must agree to that
   and must have the right to waive it (no employer-owned code, nothing copied).
+
+## Git workflow
+- The owner has authorized pushing directly to `main`; no pull request is
+  needed. Before pushing, fetch `main` and merge any new commits (never
+  force-push or rewrite its history), and push only when the build and tests
+  pass.
