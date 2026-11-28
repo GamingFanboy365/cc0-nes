@@ -4,6 +4,23 @@ An NES emulator written from scratch and dedicated to the public domain under
 **CC0 1.0 Universal** (see `LICENSE`). Every decision about code, assets,
 dependencies and tests has to keep that dedication valid.
 
+## Stack and layout
+
+- **C99**, chosen so the core builds on any platform with a C compiler. Keep
+  `src/core/` to standard C99 only: no OS headers, no compiler extensions, no
+  globals, no dynamic allocation in hot paths. It must also compile as C++.
+- Build with CMake (`cmake -S . -B build && cmake --build build && ctest
+  --test-dir build`). A plain `cc -std=c99 src/core/*.c ...` must keep working.
+- `src/core/`: the emulator core. `tests/`: self-contained unit tests plus
+  runners for external test ROMs, which skip with exit code 77 when no ROM is
+  given.
+- Platform front-ends go in their own directories and depend on the core,
+  never the other way round.
+- The CPU talks to the rest of the system through read/write callbacks, and
+  each callback is exactly one CPU cycle. Other components should follow that
+  model so the emulator stays cycle-accurate.
+- Every source file starts with the CC0 notice used in `src/core/cpu.c`.
+
 ## License rules (read before adding anything)
 
 CC0 only works if we own everything we waive. So everything committed here must
@@ -44,7 +61,9 @@ be either **original work written for this repo** or **already public domain / C
 ### Trademarks
 - CC0 §4(a) doesn't cover trademarks. "Nintendo", "NES" and "Famicom" are
   Nintendo trademarks: use them only to describe what the emulator runs, never
-  in a way that suggests Nintendo endorses or makes it.
+  in a way that suggests Nintendo endorses or makes it. Full rules are in
+  `TRADEMARKS.md`, so keep it in sync with any change to naming, branding or UI
+  text.
 
 ### Contributions
 - Anything contributed is released under CC0. Contributors must agree to that
