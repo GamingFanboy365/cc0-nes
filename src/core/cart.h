@@ -53,6 +53,7 @@ typedef struct cart {
     unsigned submapper;
     int battery;
     int nes2;
+    unsigned input_device;     /* NES 2.0 "default expansion device", or 0 */
     int four_screen;           /* set by the board; mappers can't change it */
     cart_mirroring mirroring;  /* current mirroring; some mappers switch it */
 

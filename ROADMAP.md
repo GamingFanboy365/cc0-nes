@@ -140,7 +140,9 @@ Planned, not started. Mentioned now so earlier work doesn't rule it out.
 Ideas the owner has mentioned for much later, not planned in detail:
 
 - **Super Zerocart**: a separate SNES emulator under the same rules.
-- **Atari 7800 and Sega Genesis**: also mentioned for later.
+- **Sega Genesis port**: Zerocart running on the Genesis (the owner has a
+  separate fork for this). Needs the same small-device work as the GBA.
+- **Atari 7800**: also mentioned for later.
 
 ## Open decisions
 

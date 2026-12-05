@@ -49,6 +49,21 @@ extern "C" {
 #define NES_BUTTON_LEFT   0x40u
 #define NES_BUTTON_RIGHT  0x80u
 
+/* What is plugged into each controller port. */
+typedef enum nes_input {
+    NES_INPUT_NONE,
+    NES_INPUT_STANDARD,     /* standard controller (port 1 or 2) */
+    NES_INPUT_VAUS,         /* Arkanoid "Vaus" paddle, NES version (port 2) */
+    NES_INPUT_VAUS_FAMICOM  /* Famicom version (expansion port) */
+} nes_input;
+
+#define NES_PORT_1 0
+#define NES_PORT_2 1
+#define NES_PORT_EXPANSION 2
+
+/* Paddle positions run from 0 (knob fully left) to NES_PADDLE_RANGE. */
+#define NES_PADDLE_RANGE 160u
+
 typedef struct nes {
     cpu cpu;
     ppu ppu;
@@ -63,6 +78,10 @@ typedef struct nes {
     uint8_t buttons[2];
     uint8_t shift[2];
     uint8_t strobe;
+    nes_input input[3];     /* NES_PORT_1, NES_PORT_2, NES_PORT_EXPANSION */
+    uint8_t paddle_value;   /* knob reading the game sees */
+    uint8_t paddle_fire;
+    uint8_t paddle_shift;   /* serial output, bits inverted */
 
     int in_dma; /* a DMA is running; don't start another inside it */
 
@@ -82,6 +101,14 @@ void nes_run_frame(nes *n);
 
 /* `buttons` is a mask of NES_BUTTON_*. Port 0 is player 1. */
 void nes_set_buttons(nes *n, int port, uint8_t buttons);
+
+/* Chooses the device in a port. nes_load_rom picks the ROM's own default
+ * (from the NES 2.0 header); front-ends can change it afterwards. */
+void nes_set_input(nes *n, int port, nes_input device);
+nes_input nes_get_input(const nes *n, int port);
+
+/* Paddle knob position (0..NES_PADDLE_RANGE) and fire button. */
+void nes_set_paddle(nes *n, unsigned position, int fire);
 
 /*
  * Audio: mono signed 16-bit samples at the chosen rate (default 48000).

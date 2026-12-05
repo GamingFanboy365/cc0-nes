@@ -53,6 +53,10 @@ typedef struct app {
     int paused;
     int fullscreen;
     int running;
+
+    /* Arkanoid paddle: the mouse (or the D-pad) turns the knob. */
+    int paddle_position;
+    int mouse_fire;
 } app;
 
 /* The console is ~200 KB, so the app state is static, not on the stack. */
@@ -138,6 +142,7 @@ static int load_rom(app *a, const char *path)
     a->rom_size = size;
     snprintf(a->rom_name, sizeof a->rom_name, "%s", base_name(path));
     a->paused = 0;
+    a->paddle_position = (int)NES_PADDLE_RANGE / 2;
     update_title(a);
     return 1;
 }
@@ -242,6 +247,15 @@ static void handle_event(app *a, const SDL_Event *e)
     case SDL_CONTROLLERDEVICEADDED:
     case SDL_CONTROLLERDEVICEREMOVED:
         open_pads(a);
+        break;
+    case SDL_MOUSEMOTION:
+        /* With a logical render size, SDL reports x in console pixels. */
+        a->paddle_position = e->motion.x * (int)NES_PADDLE_RANGE / PPU_WIDTH;
+        break;
+    case SDL_MOUSEBUTTONDOWN:
+    case SDL_MOUSEBUTTONUP:
+        if (e->button.button == SDL_BUTTON_LEFT)
+            a->mouse_fire = e->type == SDL_MOUSEBUTTONDOWN;
         break;
     case SDL_KEYUP:
         keys_held &= (uint8_t)~key_to_button(e->key.keysym.scancode);
@@ -365,6 +379,34 @@ static void present(app *a)
     SDL_RenderPresent(a->renderer);
 }
 
+static int paddle_plugged_in(const app *a)
+{
+    return nes_get_input(&a->console, NES_PORT_2) == NES_INPUT_VAUS
+        || nes_get_input(&a->console, NES_PORT_EXPANSION) == NES_INPUT_VAUS_FAMICOM;
+}
+
+/* Feeds the controllers for one frame. */
+static void update_input(app *a)
+{
+    uint8_t pad1 = (uint8_t)(keyboard_buttons() | pad_buttons(a->pads[0]));
+    nes_set_buttons(&a->console, 0, pad1);
+    nes_set_buttons(&a->console, 1, pad_buttons(a->pads[1]));
+
+    if (paddle_plugged_in(a)) {
+        /* Without a mouse, left/right turn the knob and A/B fire. */
+        if (pad1 & NES_BUTTON_LEFT)
+            a->paddle_position -= 3;
+        if (pad1 & NES_BUTTON_RIGHT)
+            a->paddle_position += 3;
+        if (a->paddle_position < 0)
+            a->paddle_position = 0;
+        if (a->paddle_position > (int)NES_PADDLE_RANGE)
+            a->paddle_position = (int)NES_PADDLE_RANGE;
+        nes_set_paddle(&a->console, (unsigned)a->paddle_position,
+                       a->mouse_fire || (pad1 & (NES_BUTTON_A | NES_BUTTON_B)));
+    }
+}
+
 static void usage(const char *prog)
 {
     fprintf(stderr,
@@ -464,8 +506,7 @@ int main(int argc, char **argv)
 
         speed = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB] ? FAST_FORWARD_SPEED : 1;
         if (a->rom && !a->paused) {
-            nes_set_buttons(&a->console, 0, (uint8_t)(keyboard_buttons() | pad_buttons(a->pads[0])));
-            nes_set_buttons(&a->console, 1, pad_buttons(a->pads[1]));
+            update_input(a);
             for (k = 0; k < speed; k++)
                 nes_run_frame(&a->console);
             feed_audio(a, speed == 1); /* fast-forward plays no sound */

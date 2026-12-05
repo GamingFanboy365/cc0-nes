@@ -6,6 +6,8 @@
  *     --press BTNS@F[-G]    hold buttons from frame F to G (default F..F+5);
  *                           BTNS uses a b s(elect) t(start) u d l r,
  *                           e.g. --press t@120 --press r@200-400
+ *     --paddle POS[f]@F[-G] Arkanoid paddle at POS (0-160) from frame F to G,
+ *                           with fire held if "f" follows; e.g. --paddle 0@1-99
  *     --png FILE            write the last frame as a PNG
  *     --png-every N PREFIX  also write PREFIX-<frame>.png every N frames
  *     --hash                print a hash of the last frame (for tests)
@@ -30,20 +32,43 @@
 typedef struct {
     uint8_t buttons;
     long first, last;
+    int paddle;           /* a --paddle entry rather than --press */
+    unsigned position;
+    int fire;
 } press;
 
 static nes console;
 static uint32_t rgb_palette[PALETTE_SIZE];
 static uint32_t rgb_frame[PPU_WIDTH * PPU_HEIGHT];
 
+static int parse_frames(const char *at, press *p);
+
+/* POS[f]@F[-G] */
+static int parse_paddle(const char *arg, press *p)
+{
+    char *end;
+    const char *at = strchr(arg, '@');
+    if (!at)
+        return 0;
+    p->buttons = 0;
+    p->paddle = 1;
+    p->position = (unsigned)strtoul(arg, &end, 10);
+    p->fire = (*end == 'f');
+    if (p->fire)
+        end++;
+    if (end != at || end == arg)
+        return 0;
+    return parse_frames(at, p);
+}
+
 static int parse_press(const char *arg, press *p)
 {
     const char *at = strchr(arg, '@');
     const char *c;
-    char *end;
     if (!at)
         return 0;
     p->buttons = 0;
+    p->paddle = 0;
     for (c = arg; c < at; c++) {
         switch (*c) {
         case 'a': p->buttons |= NES_BUTTON_A; break;
@@ -57,6 +82,13 @@ static int parse_press(const char *arg, press *p)
         default: return 0;
         }
     }
+    return parse_frames(at, p);
+}
+
+/* "@F[-G]" */
+static int parse_frames(const char *at, press *p)
+{
+    char *end;
     p->first = strtol(at + 1, &end, 10);
     p->last = (*end == '-') ? strtol(end + 1, &end, 10) : p->first + 5;
     return *end == '\0';
@@ -138,7 +170,8 @@ static unsigned long long frame_hash(void)
 static void usage(const char *prog)
 {
     fprintf(stderr,
-            "usage: %s ROM [--frames N] [--press BTNS@F[-G]]... [--png FILE]\n"
+            "usage: %s ROM [--frames N] [--press BTNS@F[-G]]...\n"
+            "       [--paddle POS[f]@F[-G]]... [--png FILE]\n"
             "       [--png-every N PREFIX] [--hash] [--wav FILE]\n", prog);
 }
 
@@ -160,6 +193,12 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--press") == 0 && i + 1 < argc) {
             if (npresses == MAX_PRESSES || !parse_press(argv[++i], &presses[npresses])) {
                 fprintf(stderr, "bad --press: %s\n", argv[i]);
+                return 2;
+            }
+            npresses++;
+        } else if (strcmp(argv[i], "--paddle") == 0 && i + 1 < argc) {
+            if (npresses == MAX_PRESSES || !parse_paddle(argv[++i], &presses[npresses])) {
+                fprintf(stderr, "bad --paddle: %s\n", argv[i]);
                 return 2;
             }
             npresses++;
@@ -214,9 +253,14 @@ int main(int argc, char **argv)
     for (frame = 0; frame < frames; frame++) {
         uint8_t buttons = 0;
         int k;
-        for (k = 0; k < npresses; k++)
-            if (frame >= presses[k].first && frame <= presses[k].last)
+        for (k = 0; k < npresses; k++) {
+            if (frame < presses[k].first || frame > presses[k].last)
+                continue;
+            if (presses[k].paddle)
+                nes_set_paddle(&console, presses[k].position, presses[k].fire);
+            else
                 buttons |= presses[k].buttons;
+        }
         nes_set_buttons(&console, 0, buttons);
         nes_run_frame(&console);
 

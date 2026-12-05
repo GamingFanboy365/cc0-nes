@@ -33,16 +33,45 @@ static void tick(nes *n)
 /* CPU address space                                                         */
 /* ------------------------------------------------------------------------ */
 
+static void latch_inputs(nes *n)
+{
+    n->shift[0] = n->buttons[0];
+    n->shift[1] = n->buttons[1];
+    /* The paddle sends its reading inverted, most significant bit first. */
+    n->paddle_shift = (uint8_t)~n->paddle_value;
+}
+
+/* Reads $4016 (port 0) or $4017 (port 1). */
 static uint8_t read_controller(nes *n, int port)
 {
-    uint8_t bit;
+    uint8_t value = 0, paddle_bit;
+
     if (n->strobe)
-        n->shift[port] = n->buttons[port];
-    bit = n->shift[port] & 1u;
-    /* After 8 reads, an official controller returns 1s. */
-    n->shift[port] = (uint8_t)((n->shift[port] >> 1) | 0x80u);
+        latch_inputs(n);
+
+    if (n->input[port] == NES_INPUT_STANDARD) {
+        value = n->shift[port] & 1u;
+        /* After 8 reads, an official controller returns 1s. */
+        n->shift[port] = (uint8_t)((n->shift[port] >> 1) | 0x80u);
+    }
+
+    paddle_bit = (uint8_t)(n->paddle_shift >> 7);
+    if (port == NES_PORT_2 && n->input[NES_PORT_2] == NES_INPUT_VAUS) {
+        /* NES paddle: fire on D3, knob data on D4. */
+        value |= (uint8_t)((n->paddle_fire ? 0x08u : 0u) | (paddle_bit << 4));
+        n->paddle_shift = (uint8_t)(n->paddle_shift << 1);
+    } else if (n->input[NES_PORT_EXPANSION] == NES_INPUT_VAUS_FAMICOM) {
+        /* Famicom paddle: fire on $4016 D1, knob data on $4017 D1. */
+        if (port == NES_PORT_1) {
+            value |= n->paddle_fire ? 0x02u : 0u;
+        } else {
+            value |= (uint8_t)(paddle_bit << 1);
+            n->paddle_shift = (uint8_t)(n->paddle_shift << 1);
+        }
+    }
+
     /* Only the low bits are driven; the rest float at the last bus value. */
-    return (uint8_t)((n->open_bus & 0xE0u) | bit);
+    return (uint8_t)((n->open_bus & 0xE0u) | value);
 }
 
 static uint8_t bus_peek(nes *n, uint16_t addr)
@@ -125,10 +154,8 @@ static void bus_write(void *ctx, uint16_t addr, uint8_t value)
         oam_dma(n, value);
     } else if (addr == 0x4016u) {
         n->strobe = value & 1u;
-        if (n->strobe) {
-            n->shift[0] = n->buttons[0];
-            n->shift[1] = n->buttons[1];
-        }
+        if (n->strobe)
+            latch_inputs(n);
     } else if (addr < 0x4020u) {
         apu_write(&n->apu, addr, value);
     } else {
@@ -143,6 +170,8 @@ static void bus_write(void *ctx, uint16_t addr, uint8_t value)
 void nes_init(nes *n)
 {
     memset(n, 0, sizeof *n);
+    n->input[NES_PORT_1] = NES_INPUT_STANDARD;
+    n->input[NES_PORT_2] = NES_INPUT_STANDARD;
     cpu_init(&n->cpu, bus_read, bus_write, n);
     ppu_init(&n->ppu, &n->cart);
     apu_power(&n->apu);
@@ -152,6 +181,16 @@ cart_result nes_load_rom(nes *n, const uint8_t *data, size_t size)
 {
     cart_result r = cart_load(&n->cart, data, size);
     n->rom_loaded = (r == CART_OK);
+
+    /* Plug in what the game expects (NES 2.0 "default expansion device"). */
+    n->input[NES_PORT_1] = NES_INPUT_STANDARD;
+    n->input[NES_PORT_2] = NES_INPUT_STANDARD;
+    n->input[NES_PORT_EXPANSION] = NES_INPUT_NONE;
+    if (n->cart.input_device == 0x0Fu)
+        n->input[NES_PORT_2] = NES_INPUT_VAUS;
+    else if (n->cart.input_device == 0x10u)
+        n->input[NES_PORT_EXPANSION] = NES_INPUT_VAUS_FAMICOM;
+    nes_set_paddle(n, NES_PADDLE_RANGE / 2u, 0);
     return r;
 }
 
@@ -195,6 +234,30 @@ void nes_set_sample_rate(nes *n, unsigned rate)
 size_t nes_read_samples(nes *n, int16_t *out, size_t max)
 {
     return apu_read_samples(&n->apu, out, max);
+}
+
+void nes_set_input(nes *n, int port, nes_input device)
+{
+    if (port < 0 || port > NES_PORT_EXPANSION)
+        return;
+    n->input[port] = device;
+}
+
+nes_input nes_get_input(const nes *n, int port)
+{
+    if (port < 0 || port > NES_PORT_EXPANSION)
+        return NES_INPUT_NONE;
+    return n->input[port];
+}
+
+void nes_set_paddle(nes *n, unsigned position, int fire)
+{
+    if (position > NES_PADDLE_RANGE)
+        position = NES_PADDLE_RANGE;
+    /* The knob covers about $A0 steps. With the centring trimmer set the way
+     * Arkanoid expects, fully left reads $62 and the top end wraps past $FF. */
+    n->paddle_value = (uint8_t)((0x62u + position) & 0xFFu);
+    n->paddle_fire = fire ? 1u : 0u;
 }
 
 void nes_set_buttons(nes *n, int port, uint8_t buttons)

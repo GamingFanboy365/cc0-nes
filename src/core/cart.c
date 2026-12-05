@@ -342,6 +342,7 @@ cart_result cart_load(cart *c, const uint8_t *data, size_t size)
         chr_size = nes2_rom_size(h[5], h[9] >> 4, 0x2000u);
         c->prg_ram_size = nes2_ram_size(h[10] & 0x0Fu) + nes2_ram_size(h[10] >> 4);
         c->chr_ram_size = nes2_ram_size(h[11] & 0x0Fu) + nes2_ram_size(h[11] >> 4);
+        c->input_device = h[15] & 0x3Fu;
     } else {
         /* Old dumping tools left text in bytes 12-15; then the upper mapper
          * nibble in byte 7 can't be trusted either. */

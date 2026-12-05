@@ -309,6 +309,46 @@ static void test_controller(void)
     }
 }
 
+static void test_paddle(void)
+{
+    /* Same program as above, reading $4017 (port 2). */
+    static const uint8_t program[] = {
+        0xA9, 0x01, 0x8D, 0x16, 0x40,       /* LDA #1; STA $4016 */
+        0xA9, 0x00, 0x8D, 0x16, 0x40,       /* LDA #0; STA $4016 */
+        0xA2, 0x00,                         /* LDX #0 */
+        0xAD, 0x17, 0x40,                   /* loop: LDA $4017 */
+        0x9D, 0x00, 0x03,                   /* STA $0300,X */
+        0xE8, 0xE0, 0x0A, 0xD0, 0xF5,       /* INX; CPX #10; BNE loop */
+        0x4C, 0x17, 0x80,                   /* JMP * */
+    };
+    unsigned value = 0;
+    int i;
+
+    test_rom_init(&rom, 0);
+    emit(&rom, program, sizeof program);
+    boot();
+    CHECK(nes_get_input(&console, NES_PORT_2) == NES_INPUT_STANDARD);
+    nes_set_input(&console, NES_PORT_2, NES_INPUT_VAUS);
+    nes_set_paddle(&console, 0x30, 1);
+    nes_run_frame(&console);
+
+    /* D4 carries the knob reading inverted, MSB first; D3 is fire. */
+    for (i = 0; i < 8; i++) {
+        uint8_t v = console.ram[0x300 + i];
+        CHECK(v & 0x08u);
+        CHECK(!(v & 0x01u)); /* no standard controller in that port */
+        value = (value << 1) | ((v >> 4) & 1u);
+    }
+    CHECK((value ^ 0xFFu) == 0x62u + 0x30u);
+
+    /* The NES 2.0 header's default device plugs the paddle in on load. */
+    test_rom_init(&rom, 0);
+    rom.data[7] = 0x08;  /* NES 2.0 */
+    rom.data[15] = 0x0F; /* Arkanoid controller (NES) */
+    boot();
+    CHECK(nes_get_input(&console, NES_PORT_2) == NES_INPUT_VAUS);
+}
+
 static void test_palette(void)
 {
     uint32_t rgb[PALETTE_SIZE];
@@ -497,6 +537,7 @@ int main(void)
     test_vblank_and_nmi();
     test_rendering();
     test_controller();
+    test_paddle();
     test_palette();
     test_apu_pulse_pitch();
     test_apu_triangle_pitch();

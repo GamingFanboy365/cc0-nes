@@ -29,6 +29,7 @@ describe them in our own words. Nothing here is copied text.
 | Palette | `src/core/palette.c` | The PPU's composite signal: voltage levels per luma, 12-phase square-wave hue generation, emphasis attenuation | NESdev Wiki: *NTSC video* (published voltage measurements); the FCC/ITU YUV↔RGB equations |
 | APU | `src/core/apu.c` | Channel registers; length counter table; envelope, sweep, linear counter; pulse duty patterns; noise LFSR and NTSC period table; DMC rate table and sample fetch; frame counter step timing; non-linear mixer formulas; output filter cut-offs | NESdev Wiki: *APU*, *APU Pulse*, *APU Triangle*, *APU Noise*, *APU DMC*, *APU Frame Counter*, *APU Length Counter*, *APU Envelope*, *APU Sweep*, *APU Mixer* |
 | Console | `src/core/nes.c` | CPU memory map; controller shift registers; OAM DMA and DMC DMA CPU stalls | NESdev Wiki: *CPU memory map*, *Standard controller*, *DMA* |
+| Arkanoid paddle | `src/core/nes.c` | Port bits for the NES and Famicom versions; inverted, MSB-first serial knob reading; knob range and direction; NES 2.0 default-device numbers | NESdev Wiki: *Arkanoid controller*, *NES 2.0* (default expansion device); confirmed by which `$4017` bits the game itself reads |
 
 ## Verification
 
