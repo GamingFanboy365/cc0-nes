@@ -66,4 +66,5 @@ separately and depend on the core, never the other way round.
 Everything in this repository is dedicated to the public domain under
 [CC0 1.0 Universal](LICENSE). You may use it for any purpose without
 asking or giving credit. Contributions are accepted only under the same terms.
-See [CLAUDE.md](CLAUDE.md) for the rules that keep the dedication valid.
+See [CLAUDE.md](CLAUDE.md) for the rules that keep the dedication valid,
+and [ROADMAP.md](ROADMAP.md) for what comes next.
