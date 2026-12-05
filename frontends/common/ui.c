@@ -94,7 +94,10 @@ void ui_begin(ui *u, const char *title)
     if (u->scroll < 0)
         u->scroll = 0;
 
-    ui_dim(t);
+    if (u->solid)
+        ui_fill_rect(t, 0, 0, t->width, t->height, UI_COLOR_WINDOW);
+    else
+        ui_dim(t);
     ui_fill_rect(t, 0, 0, t->width, UI_TOP - 5, UI_COLOR_PANEL);
     ui_fill_rect(t, 0, UI_TOP - 5, t->width, 1, UI_COLOR_HIGHLIGHT);
     draw_centered(t, 5, title, UI_COLOR_TITLE);

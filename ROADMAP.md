@@ -71,8 +71,8 @@ Goal: NROM games playable with keyboard/gamepad, video and (silent) timing.
       games, reset/power-cycle, video and sound settings, remappable keys,
       gamepad buttons and hotkeys, all saved between runs; 256x240
       screenshots
-- [ ] Classic menu bar with dropdowns and dialog windows for the desktop
-      (the full-screen menu stays for gamepads and fullscreen)
+- [x] Classic menu bar with dropdowns, submenus and dialog windows in a
+      window (the full-screen menu stays for gamepads and fullscreen)
 
 ## Milestone 5: APU (sound) ✅
 

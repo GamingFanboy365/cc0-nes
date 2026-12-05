@@ -59,6 +59,10 @@ typedef struct ui {
     int visible_rows;
     int back_pressed;
     const char *hint;
+
+    /* Set by the front-end: 0 draws the menu over a darkened picture (the
+     * full-screen menu), 1 on a plain background (a dialog window). */
+    int solid;
 } ui;
 
 /* Item results. */
@@ -69,6 +73,7 @@ typedef struct ui {
 
 /* Colors (0x00RRGGBB). */
 #define UI_COLOR_PANEL     0x0E1424u
+#define UI_COLOR_WINDOW    0x1A2236u
 #define UI_COLOR_HIGHLIGHT 0x2C4C9Cu
 #define UI_COLOR_TEXT      0xF0F0F0u
 #define UI_COLOR_DIM       0x98A0B0u

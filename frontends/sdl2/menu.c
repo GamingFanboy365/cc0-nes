@@ -128,19 +128,41 @@ void menu_open(app *a, screen s)
     }
 }
 
+void menu_show(app *a)
+{
+    a->dialog = 0;
+    menu_open(a, SCREEN_MAIN);
+}
+
+void menu_open_dialog(app *a, screen s)
+{
+    a->dialog = 1;
+    a->dialog_root = s;
+    menu_open(a, s);
+}
+
 void menu_close(app *a)
 {
-    if (!a->rom) {
-        menu_open(a, SCREEN_MAIN); /* nothing to go back to */
+    if (!a->rom && !a->dialog && !menubar_visible(a)) {
+        menu_open(a, SCREEN_MAIN); /* fullscreen with no game: nothing behind it */
         return;
     }
     a->screen = SCREEN_NONE;
+    a->dialog = 0;
     a->waiting = WAIT_NONE;
     files_free(&a->browse);
-    if (a->cfg_dirty && a->settings_path[0]) {
-        settings_save(&a->cfg, a->settings_path);
-        a->cfg_dirty = 0;
-    }
+    if (a->cfg_dirty)
+        app_save_settings(a);
+}
+
+/* Leaves a screen for `parent`. A dialog closes instead when it's back where
+ * it started, since dialogs have no main menu behind them. */
+static void menu_up(app *a, screen parent)
+{
+    if (a->dialog && (a->screen == a->dialog_root || parent == SCREEN_MAIN))
+        menu_close(a);
+    else
+        menu_open(a, parent);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -240,7 +262,7 @@ static void screen_files(app *a)
         }
     }
     if (ui_back(u))
-        menu_open(a, SCREEN_MAIN);
+        menu_up(a, SCREEN_MAIN);
 }
 
 static void screen_recent(app *a)
@@ -260,11 +282,11 @@ static void screen_recent(app *a)
     if (ui_button(u, "Clear this list")) {
         a->cfg.recent_count = 0;
         a->cfg_dirty = 1;
-        menu_open(a, SCREEN_MAIN);
+        menu_up(a, SCREEN_MAIN);
         return;
     }
     if (ui_back(u))
-        menu_open(a, SCREEN_MAIN);
+        menu_up(a, SCREEN_MAIN);
 }
 
 static void screen_video(app *a)
@@ -292,7 +314,7 @@ static void screen_video(app *a)
         app_apply_video(a);
     }
     if (ui_button(u, "Back") || ui_back(u))
-        menu_open(a, SCREEN_MAIN);
+        menu_up(a, SCREEN_MAIN);
 }
 
 static void screen_sound(app *a)
@@ -303,7 +325,7 @@ static void screen_sound(app *a)
     a->cfg_dirty |= ui_range(u, "Volume", &a->cfg.volume, 0, 100, 5, "%");
     a->cfg_dirty |= ui_toggle(u, "Mute", &a->cfg.mute);
     if (ui_button(u, "Back") || ui_back(u))
-        menu_open(a, SCREEN_MAIN);
+        menu_up(a, SCREEN_MAIN);
 }
 
 static void screen_controls(app *a)
@@ -336,7 +358,7 @@ static void screen_controls(app *a)
         app_apply_port2(a);
     }
     if (ui_button(u, "Back") || ui_back(u))
-        menu_open(a, SCREEN_MAIN);
+        menu_up(a, SCREEN_MAIN);
 }
 
 static void screen_bindings(app *a, const char *title, waiting kind)
@@ -359,16 +381,48 @@ static void screen_bindings(app *a, const char *title, waiting kind)
     if (kind == WAIT_PAD)
         ui_item(u, "(the left stick always moves too)", NULL, 0);
     if (ui_button(u, "Back") || (ui_back(u) && a->waiting == WAIT_NONE))
-        menu_open(a, SCREEN_CONTROLS);
+        menu_up(a, SCREEN_CONTROLS);
+}
+
+static void screen_about(app *a)
+{
+    static const char *const lines[] = {
+        "Zerocart runs NES and Famicom games.",
+        "",
+        "Written from hardware documentation",
+        "and dedicated to the public domain",
+        "(CC0 1.0): free to use for anything.",
+        "",
+        "Not affiliated with, sponsored or",
+        "endorsed by Nintendo.",
+        ""
+    };
+    ui *u = &a->ui;
+    int i;
+    ui_begin(u, "About Zerocart");
+    ui_hint(u, "Enter/A or Esc/B: close");
+    for (i = 0; i < (int)(sizeof lines / sizeof lines[0]); i++)
+        ui_item(u, lines[i], NULL, 0);
+    if (u->count_last == 0)
+        u->cursor = i; /* start on OK */
+    if (ui_button(u, "OK") || ui_back(u))
+        menu_up(a, SCREEN_MAIN);
 }
 
 void menu_frame(app *a)
 {
     int generation = a->menu_generation;
 
-    a->ui.target.pixels = a->pixels;
-    a->ui.target.width = PPU_WIDTH;
-    a->ui.target.height = PPU_HEIGHT;
+    if (a->dialog) {
+        a->ui.target.pixels = a->dialog_pixels;
+        a->ui.target.width = a->lay.dialog.w;
+        a->ui.target.height = a->lay.dialog.h;
+    } else {
+        a->ui.target.pixels = a->pixels;
+        a->ui.target.width = PPU_WIDTH;
+        a->ui.target.height = PPU_HEIGHT;
+    }
+    a->ui.solid = a->dialog;
     a->ui.in = a->in;
     if (a->waiting != WAIT_NONE) {
         /* The binding screen is waiting: ignore menu input this frame. */
@@ -386,6 +440,7 @@ void menu_frame(app *a)
     case SCREEN_KEYS: screen_bindings(a, "Keyboard (player 1)", WAIT_KEY); break;
     case SCREEN_PAD: screen_bindings(a, "Gamepad buttons", WAIT_PAD); break;
     case SCREEN_HOTKEYS: screen_bindings(a, "Hotkeys", WAIT_HOTKEY); break;
+    case SCREEN_ABOUT: screen_about(a); break;
     case SCREEN_NONE: return;
     }
     if (a->screen == SCREEN_NONE)

@@ -3,12 +3,15 @@
  *
  *   zerocart [ROM] [--scale N] [--fullscreen] [--vsync] [--mute] [--frames N]
  *
- * Everything else is in the in-window menu (Esc, a right click, or the
- * gamepad's Guide button / Back+Start). Default keys: arrows = D-pad,
- * X = A, Z = B, Enter = Start, Right Shift = Select; P pause, F5 reset,
- * Tab (hold) fast-forward, F12 screenshot, F11 or Alt+Enter fullscreen.
- * All of them can be changed in Controls, and settings are saved between
- * runs. A ROM can also be dropped onto the window.
+ * Everything else is in the menus. In a window there's a classic menu bar
+ * (menubar.c; Alt, F10 or Esc opens it), and settings that need more room
+ * open in dialog windows. In fullscreen, and from a gamepad (Guide, or
+ * Back+Start) or a right click, the same screens fill the picture instead
+ * (menu.c). Default keys: arrows = D-pad, X = A, Z = B, Enter = Start,
+ * Right Shift = Select; P pause, F5 reset, Tab (hold) fast-forward, F12
+ * screenshot, F11 or Alt+Enter fullscreen, Ctrl+O open, Ctrl+Q quit. Keys
+ * and buttons can be changed, and settings are saved between runs. A ROM
+ * can also be dropped onto the window.
  *
  * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
@@ -39,6 +42,10 @@
 #define NAV_REPEAT_DELAY 350
 #define NAV_REPEAT_RATE 70
 #define STICK_THRESHOLD 20000
+
+/* Fills the menu layer where nothing is drawn; no menu uses this colour. */
+#define SEE_THROUGH 0x00FF00FFu
+#define COLOR_BACKGROUND 0x080C18u
 
 /* The console is ~200 KB, so the app state is static, not on the stack. */
 static app g_app;
@@ -99,7 +106,7 @@ static void update_title(app *a)
 
 /* Writes the settings file. A value given on the command line is only for
  * this run, so while it is still in effect the file keeps its old value. */
-static void save_settings(app *a)
+void app_save_settings(app *a)
 {
     static settings out;
     if (a->settings_path[0]) {
@@ -182,6 +189,14 @@ int app_load_rom(app *a, const char *path)
     return 1;
 }
 
+void app_reset(app *a)
+{
+    if (!a->rom)
+        return;
+    nes_reset(&a->console);
+    app_toast(a, "Reset", NULL);
+}
+
 void app_power_cycle(app *a)
 {
     if (!a->rom)
@@ -193,6 +208,74 @@ void app_power_cycle(app *a)
 /* ------------------------------------------------------------------------ */
 /* Video                                                                     */
 /* ------------------------------------------------------------------------ */
+
+/* Menu pixels per window unit, for a window `width` units wide. */
+static int ui_scale_for(int width)
+{
+    int s = width / 384;
+    return s < 1 ? 1 : s > 4 ? 4 : s;
+}
+
+/* Works out where the menu bar, picture and dialogs go in the window. */
+static void compute_layout(app *a)
+{
+    layout *l = &a->lay;
+    int win_w, win_h, dpi, area_y, area_h, w, h;
+
+    SDL_GetWindowSize(a->window, &win_w, &win_h);
+    if (SDL_GetRendererOutputSize(a->renderer, &l->out_w, &l->out_h) != 0) {
+        l->out_w = win_w;
+        l->out_h = win_h;
+    }
+    if (win_w < 1)
+        win_w = 1;
+    if (l->out_w < 1)
+        l->out_w = 1;
+    if (l->out_h < 1)
+        l->out_h = 1;
+    dpi = l->out_w / win_w; /* 2 on "retina" screens */
+    if (dpi < 1)
+        dpi = 1;
+    l->mouse_to_out = (float)l->out_w / (float)win_w;
+    l->ui_scale = ui_scale_for(win_w) * dpi;
+    l->menu_w = (l->out_w + l->ui_scale - 1) / l->ui_scale;
+    l->menu_h = (l->out_h + l->ui_scale - 1) / l->ui_scale;
+    l->bar_h = a->cfg.fullscreen ? 0 : MENUBAR_H;
+
+    /* The picture keeps its shape, centred below the menu bar. */
+    area_y = l->bar_h * l->ui_scale;
+    area_h = l->out_h - area_y;
+    if (area_h < 1)
+        area_h = 1;
+    if (l->out_w * PPU_HEIGHT > area_h * PPU_WIDTH) {
+        h = area_h;
+        w = area_h * PPU_WIDTH / PPU_HEIGHT;
+    } else {
+        w = l->out_w;
+        h = l->out_w * PPU_HEIGHT / PPU_WIDTH;
+    }
+    l->picture.x = (l->out_w - w) / 2;
+    l->picture.y = area_y + (area_h - h) / 2;
+    l->picture.w = w;
+    l->picture.h = h;
+
+    l->dialog.w = l->menu_w - 4 < DIALOG_W ? l->menu_w - 4 : DIALOG_W;
+    l->dialog.h = l->menu_h - l->bar_h - 4 < DIALOG_H ? l->menu_h - l->bar_h - 4 : DIALOG_H;
+    if (l->dialog.w < 64)
+        l->dialog.w = 64;
+    if (l->dialog.h < 48)
+        l->dialog.h = 48;
+    l->dialog.x = (l->menu_w - l->dialog.w) / 2;
+    l->dialog.y = l->bar_h + (l->menu_h - l->bar_h - l->dialog.h) / 2;
+}
+
+/* The window size for the chosen scale: the picture at exactly that many
+ * times, plus the menu bar. */
+static void window_size(const app *a, int *w, int *h)
+{
+    *w = PPU_WIDTH * a->cfg.scale;
+    *h = PPU_HEIGHT * a->cfg.scale + MENUBAR_H * ui_scale_for(*w);
+}
 
 void app_apply_video(app *a)
 {
@@ -208,18 +291,21 @@ void app_apply_video(app *a)
     if (fullscreen != a->cfg.fullscreen)
         SDL_SetWindowFullscreen(a->window, a->cfg.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
     if (!a->cfg.fullscreen) {
-        int w, h;
+        int want_w, want_h, w, h;
+        window_size(a, &want_w, &want_h);
         SDL_GetWindowSize(a->window, &w, &h);
-        if (w != PPU_WIDTH * a->cfg.scale || h != PPU_HEIGHT * a->cfg.scale)
-            SDL_SetWindowSize(a->window, PPU_WIDTH * a->cfg.scale, PPU_HEIGHT * a->cfg.scale);
+        if (w != want_w || h != want_h)
+            SDL_SetWindowSize(a->window, want_w, want_h);
     }
+    compute_layout(a);
 }
 
-static void toggle_fullscreen(app *a)
+void app_toggle_fullscreen(app *a)
 {
     a->cfg.fullscreen = !a->cfg.fullscreen;
     a->cfg_dirty = 1;
     app_apply_video(a);
+    app_save_settings(a);
 }
 
 /* The game's picture in 0x00RRGGBB, without any menu on top. */
@@ -285,40 +371,163 @@ void app_screenshot(app *a)
     app_toast(a, "Screenshot saved", name);
 }
 
+/* What the picture shows with no game loaded. */
+static void draw_welcome(app *a)
+{
+    static const char *const lines[3] = {
+        "No game loaded",
+        "File > Open ROM...  (Ctrl+O)",
+        "or drop a .nes file on this window"
+    };
+    font_target t;
+    unsigned i;
+    for (i = 0; i < PPU_WIDTH * PPU_HEIGHT; i++)
+        a->pixels[i] = COLOR_BACKGROUND;
+    if (!menubar_visible(a))
+        return; /* the full-screen menu is open instead */
+    t.pixels = a->pixels;
+    t.width = PPU_WIDTH;
+    t.height = PPU_HEIGHT;
+    for (i = 0; i < 3; i++)
+        font_draw(&t, (PPU_WIDTH - font_width(lines[i])) / 2, 100 + 14 * (int)i, lines[i], -1,
+                  i == 0 ? UI_COLOR_TITLE : UI_COLOR_DIM);
+}
+
+/* The dialog's close button, in menu pixels. */
+static SDL_Rect close_box(const app *a)
+{
+    SDL_Rect r;
+    r.w = r.h = 11;
+    r.x = a->lay.dialog.x + a->lay.dialog.w - 14;
+    r.y = a->lay.dialog.y + 3;
+    return r;
+}
+
+static int in_rect(const SDL_Rect *r, int x, int y)
+{
+    return x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h;
+}
+
+/* Gets the menu layer ready: big enough and cleared. */
+static int prepare_layer(app *a)
+{
+    int n = a->lay.menu_w * a->lay.menu_h, i;
+    if (n > a->overlay_size) {
+        free(a->overlay);
+        a->overlay = (uint32_t *)malloc((size_t)n * sizeof *a->overlay);
+        a->overlay_size = a->overlay ? n : 0;
+        if (!a->overlay)
+            return 0;
+    }
+    for (i = 0; i < n; i++)
+        a->overlay[i] = SEE_THROUGH;
+    if (!a->overlay_texture || a->overlay_texture_w != a->lay.menu_w
+        || a->overlay_texture_h != a->lay.menu_h) {
+        if (a->overlay_texture)
+            SDL_DestroyTexture(a->overlay_texture);
+        a->overlay_texture = SDL_CreateTexture(a->renderer, SDL_PIXELFORMAT_ARGB8888,
+                                               SDL_TEXTUREACCESS_STREAMING,
+                                               a->lay.menu_w, a->lay.menu_h);
+        if (!a->overlay_texture)
+            return 0;
+        SDL_SetTextureBlendMode(a->overlay_texture, SDL_BLENDMODE_BLEND);
+        a->overlay_texture_w = a->lay.menu_w;
+        a->overlay_texture_h = a->lay.menu_h;
+    }
+    return 1;
+}
+
+/* Builds the open dialog's screen and puts it in a window frame. */
+static void draw_dialog(app *a)
+{
+    const SDL_Rect d = a->lay.dialog;
+    SDL_Rect c;
+    font_target t;
+    int x, y;
+
+    menu_frame(a);
+    if (a->screen == SCREEN_NONE || !a->dialog)
+        return; /* closed during this frame */
+
+    t.pixels = a->overlay;
+    t.width = a->lay.menu_w;
+    t.height = a->lay.menu_h;
+    ui_fill_rect(&t, d.x + 3, d.y + 3, d.w, d.h, 0x04060Cu);           /* shadow */
+    ui_fill_rect(&t, d.x - 1, d.y - 1, d.w + 2, d.h + 2, 0x3A4870u);   /* border */
+    for (y = 0; y < d.h; y++) {
+        int oy = d.y + y;
+        if (oy < 0 || oy >= t.height)
+            continue;
+        for (x = 0; x < d.w; x++) {
+            int ox = d.x + x;
+            if (ox >= 0 && ox < t.width)
+                a->overlay[oy * t.width + ox] = a->dialog_pixels[y * d.w + x];
+        }
+    }
+    c = close_box(a);
+    ui_fill_rect(&t, c.x, c.y, c.w, c.h,
+                 in_rect(&c, a->mouse_x, a->mouse_y) ? 0xB03838u : 0x2A3450u);
+    font_draw(&t, c.x + 3, c.y + 1, "x", -1, UI_COLOR_TEXT);
+}
+
 static void draw_frame(app *a)
 {
-    if (a->rom) {
-        game_picture(a, a->pixels);
-    } else {
-        unsigned i;
-        for (i = 0; i < PPU_WIDTH * PPU_HEIGHT; i++)
-            a->pixels[i] = 0x080C18u;
-    }
+    font_target pic;
+    int layer;
 
-    if (a->screen != SCREEN_NONE) {
+    compute_layout(a);
+    pic.pixels = a->pixels;
+    pic.width = PPU_WIDTH;
+    pic.height = PPU_HEIGHT;
+
+    if (a->rom)
+        game_picture(a, a->pixels);
+    else
+        draw_welcome(a);
+
+    if (a->screen != SCREEN_NONE && !a->dialog) {
         menu_frame(a);
-    } else if (a->paused) {
-        font_target t;
-        t.pixels = a->pixels;
-        t.width = PPU_WIDTH;
-        t.height = PPU_HEIGHT;
-        ui_fill_rect(&t, 0, 0, 48, 12, UI_COLOR_PANEL);
-        font_draw(&t, 3, 2, "PAUSED", -1, UI_COLOR_TITLE);
+    } else if (a->paused && a->rom && !menubar_visible(a)) {
+        ui_fill_rect(&pic, 0, 0, 48, 12, UI_COLOR_PANEL);
+        font_draw(&pic, 3, 2, "PAUSED", -1, UI_COLOR_TITLE);
     }
 
     if (a->toast[0] && SDL_TICKS_PASSED(SDL_GetTicks(), a->toast_until))
         a->toast[0] = '\0';
-    if (a->toast[0]) {
-        font_target t;
-        t.pixels = a->pixels;
-        t.width = PPU_WIDTH;
-        t.height = PPU_HEIGHT;
-        ui_toast(&t, a->toast, a->toast2[0] ? a->toast2 : NULL);
-    }
+    if (a->toast[0] && !(a->screen != SCREEN_NONE && a->dialog))
+        ui_toast(&pic, a->toast, a->toast2[0] ? a->toast2 : NULL);
 
+    SDL_SetRenderDrawColor(a->renderer, (COLOR_BACKGROUND >> 16) & 0xFF,
+                           (COLOR_BACKGROUND >> 8) & 0xFF, COLOR_BACKGROUND & 0xFF, 255);
     SDL_RenderClear(a->renderer);
     SDL_UpdateTexture(a->texture, NULL, a->pixels, PPU_WIDTH * (int)sizeof(uint32_t));
-    SDL_RenderCopy(a->renderer, a->texture, NULL, NULL);
+    SDL_RenderCopy(a->renderer, a->texture, NULL, &a->lay.picture);
+
+    /* Menu bar, dialogs and their notices go on a layer at menu scale. */
+    layer = menubar_visible(a) || (a->screen != SCREEN_NONE && a->dialog);
+    if (layer && prepare_layer(a)) {
+        int i, n = a->lay.menu_w * a->lay.menu_h;
+        SDL_Rect dst;
+        if (a->screen != SCREEN_NONE && a->dialog)
+            draw_dialog(a);
+        if (a->toast[0] && a->screen != SCREEN_NONE && a->dialog) {
+            font_target t;
+            t.pixels = a->overlay;
+            t.width = a->lay.menu_w;
+            t.height = a->lay.menu_h;
+            ui_toast(&t, a->toast, a->toast2[0] ? a->toast2 : NULL);
+        }
+        menubar_draw(a);
+        for (i = 0; i < n; i++)
+            a->overlay[i] = a->overlay[i] == SEE_THROUGH ? 0 : (a->overlay[i] | 0xFF000000u);
+        SDL_UpdateTexture(a->overlay_texture, NULL, a->overlay,
+                          a->lay.menu_w * (int)sizeof(uint32_t));
+        dst.x = 0;
+        dst.y = 0;
+        dst.w = a->lay.menu_w * a->lay.ui_scale;
+        dst.h = a->lay.menu_h * a->lay.ui_scale;
+        SDL_RenderCopy(a->renderer, a->overlay_texture, NULL, &dst);
+    }
     SDL_RenderPresent(a->renderer);
 }
 
@@ -423,15 +632,16 @@ static void update_input(app *a)
 
 static void toggle_menu(app *a)
 {
+    menubar_close(a);
     if (a->screen == SCREEN_NONE) {
         keys_held = 0;
-        menu_open(a, SCREEN_MAIN);
+        menu_show(a);
     } else {
         menu_close(a);
     }
 }
 
-static void toggle_pause(app *a)
+void app_toggle_pause(app *a)
 {
     a->paused = !a->paused;
     update_title(a);
@@ -497,9 +707,13 @@ static void handle_key_down(app *a, const SDL_KeyboardEvent *k)
 
     if (menu_capture_key(a, sc))
         return;
+    if (menubar_key(a, k)) {
+        keys_held = 0;
+        return;
+    }
     if (sc == SDL_SCANCODE_RETURN && (k->keysym.mod & KMOD_ALT)) {
         if (!k->repeat)
-            toggle_fullscreen(a);
+            app_toggle_fullscreen(a);
         return;
     }
 
@@ -509,7 +723,7 @@ static void handle_key_down(app *a, const SDL_KeyboardEvent *k)
             return;
         }
         if (!k->repeat && (int)sc == hot[HOTKEY_FULLSCREEN]) {
-            toggle_fullscreen(a);
+            app_toggle_fullscreen(a);
             return;
         }
         if (!k->repeat && (int)sc == hot[HOTKEY_SCREENSHOT]) {
@@ -522,22 +736,36 @@ static void handle_key_down(app *a, const SDL_KeyboardEvent *k)
 
     if (k->repeat)
         return;
+    if ((k->keysym.mod & KMOD_CTRL) && !(k->keysym.mod & KMOD_ALT)) {
+        if (sc == SDL_SCANCODE_O) {
+            menu_open_dialog(a, SCREEN_FILES);
+            return;
+        }
+        if (sc == SDL_SCANCODE_Q) {
+            a->running = 0;
+            return;
+        }
+    }
     if (!(k->keysym.mod & KMOD_ALT)) {
         uint8_t b = key_buttons(a, sc);
         keys_held |= b;
         keys_tapped |= b;
     }
     if ((int)sc == hot[HOTKEY_MENU]) {
-        toggle_menu(a);
+        if (menubar_visible(a)) {
+            keys_held = 0;
+            menubar_open(a, 0);
+        } else {
+            toggle_menu(a);
+        }
     } else if ((int)sc == hot[HOTKEY_PAUSE]) {
-        toggle_pause(a);
+        app_toggle_pause(a);
     } else if ((int)sc == hot[HOTKEY_RESET]) {
-        nes_reset(&a->console);
-        app_toast(a, "Reset", NULL);
+        app_reset(a);
     } else if ((int)sc == hot[HOTKEY_SCREENSHOT]) {
         app_screenshot(a);
     } else if ((int)sc == hot[HOTKEY_FULLSCREEN]) {
-        toggle_fullscreen(a);
+        app_toggle_fullscreen(a);
     }
 }
 
@@ -585,6 +813,18 @@ static void handle_pad_button(app *a, SDL_GameControllerButton b)
     }
 }
 
+/* Converts a mouse position (window units) to menu pixels and to pixels of
+ * the 256x240 picture. */
+static void mouse_position(const app *a, int wx, int wy, int *mx, int *my, int *px, int *py)
+{
+    const layout *l = &a->lay;
+    float ox = (float)wx * l->mouse_to_out, oy = (float)wy * l->mouse_to_out;
+    *mx = (int)ox / l->ui_scale;
+    *my = (int)oy / l->ui_scale;
+    *px = l->picture.w > 0 ? (int)((ox - (float)l->picture.x) * PPU_WIDTH / (float)l->picture.w) : 0;
+    *py = l->picture.h > 0 ? (int)((oy - (float)l->picture.y) * PPU_HEIGHT / (float)l->picture.h) : 0;
+}
+
 static void handle_event(app *a, const SDL_Event *e)
 {
     switch (e->type) {
@@ -592,8 +832,10 @@ static void handle_event(app *a, const SDL_Event *e)
         a->running = 0;
         break;
     case SDL_WINDOWEVENT:
-        if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+        if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             keys_held = 0; /* don't leave buttons stuck down */
+            a->bar_alt = 0; /* Alt+Tab mustn't open the menu bar */
+        }
         break;
     case SDL_DROPFILE:
         app_load_rom(a, e->drop.file);
@@ -607,22 +849,48 @@ static void handle_event(app *a, const SDL_Event *e)
         handle_key_down(a, &e->key);
         break;
     case SDL_KEYUP:
+        menubar_key_up(a, &e->key);
         keys_held &= (uint8_t)~key_buttons(a, e->key.keysym.scancode);
         break;
-    case SDL_MOUSEMOTION:
-        /* With a logical render size, SDL reports positions in console pixels. */
-        a->in.pointer_x = e->motion.x;
-        a->in.pointer_y = e->motion.y;
+    case SDL_MOUSEMOTION: {
+        int mx, my, px, py;
+        mouse_position(a, e->motion.x, e->motion.y, &mx, &my, &px, &py);
+        a->paddle_position = px * (int)NES_PADDLE_RANGE / PPU_WIDTH;
+        if (menubar_mouse_move(a, mx, my))
+            break;
+        if (a->dialog) {
+            a->in.pointer_x = mx - a->lay.dialog.x;
+            a->in.pointer_y = my - a->lay.dialog.y;
+        } else {
+            a->in.pointer_x = px;
+            a->in.pointer_y = py;
+        }
         a->in.pointer_moved = 1;
-        a->paddle_position = e->motion.x * (int)NES_PADDLE_RANGE / PPU_WIDTH;
         break;
-    case SDL_MOUSEBUTTONDOWN:
+    }
+    case SDL_MOUSEBUTTONDOWN: {
+        int mx, my, px, py;
+        mouse_position(a, e->button.x, e->button.y, &mx, &my, &px, &py);
         if (a->waiting != WAIT_NONE) {
             if (e->button.button == SDL_BUTTON_RIGHT)
                 a->waiting = WAIT_NONE;
+        } else if (menubar_mouse_down(a, mx, my, e->button.button)) {
+            /* the menu bar used it */
         } else if (a->screen != SCREEN_NONE) {
-            a->in.pointer_x = e->button.x;
-            a->in.pointer_y = e->button.y;
+            if (a->dialog) {
+                SDL_Rect c = close_box(a);
+                if (e->button.button == SDL_BUTTON_LEFT && in_rect(&c, mx, my)) {
+                    menu_close(a);
+                    break;
+                }
+                if (!in_rect(&a->lay.dialog, mx, my))
+                    break; /* clicks outside a dialog do nothing */
+                a->in.pointer_x = mx - a->lay.dialog.x;
+                a->in.pointer_y = my - a->lay.dialog.y;
+            } else {
+                a->in.pointer_x = px;
+                a->in.pointer_y = py;
+            }
             if (e->button.button == SDL_BUTTON_LEFT)
                 a->in.click = 1;
             else if (e->button.button == SDL_BUTTON_RIGHT)
@@ -633,6 +901,7 @@ static void handle_event(app *a, const SDL_Event *e)
             toggle_menu(a);
         }
         break;
+    }
     case SDL_MOUSEBUTTONUP:
         if (e->button.button == SDL_BUTTON_LEFT)
             a->mouse_fire = 0;
@@ -810,9 +1079,12 @@ int main(int argc, char **argv)
 
     /* Keep pixels sharp when scaling. */
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-    a->window = SDL_CreateWindow("Zerocart", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                 PPU_WIDTH * a->cfg.scale, PPU_HEIGHT * a->cfg.scale,
-                                 SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    {
+        int w, h;
+        window_size(a, &w, &h);
+        a->window = SDL_CreateWindow("Zerocart", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                     w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    }
     if (!a->window) {
         fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
         SDL_Quit();
@@ -826,7 +1098,8 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
-    SDL_RenderSetLogicalSize(a->renderer, PPU_WIDTH, PPU_HEIGHT);
+    SDL_SetWindowMinimumSize(a->window, PPU_WIDTH, PPU_HEIGHT + MENUBAR_H);
+    menubar_close(a);
     a->texture = SDL_CreateTexture(a->renderer, SDL_PIXELFORMAT_ARGB8888,
                                    SDL_TEXTUREACCESS_STREAMING, PPU_WIDTH, PPU_HEIGHT);
     app_apply_video(a);
@@ -836,8 +1109,8 @@ int main(int argc, char **argv)
     a->in.pointer_x = a->in.pointer_y = -1;
     a->running = 1;
     update_title(a);
-    if (!rom_path || !app_load_rom(a, rom_path))
-        menu_open(a, SCREEN_MAIN);
+    if ((!rom_path || !app_load_rom(a, rom_path)) && a->cfg.fullscreen)
+        menu_show(a); /* no menu bar in fullscreen: start in the menu */
     if (rom_path && !a->rom && max_frames >= 0) {
         SDL_Quit();
         return 1;
@@ -867,7 +1140,7 @@ int main(int argc, char **argv)
         keys = SDL_GetKeyboardState(NULL);
         speed = (a->cfg.hotkey[HOTKEY_FAST_FORWARD] != SDL_SCANCODE_UNKNOWN
                  && keys[a->cfg.hotkey[HOTKEY_FAST_FORWARD]]) ? FAST_FORWARD_SPEED : 1;
-        if (a->rom && !a->paused && a->screen == SCREEN_NONE) {
+        if (a->rom && !a->paused && a->screen == SCREEN_NONE && !menubar_is_open(a)) {
             update_input(a);
             for (k = 0; k < speed; k++)
                 nes_run_frame(&a->console);
@@ -903,9 +1176,12 @@ int main(int argc, char **argv)
     if (max_frames >= 0)
         printf("ran %ld frames\n", frames);
     else if (a->cfg_dirty)
-        save_settings(a);
+        app_save_settings(a);
 
     files_free(&a->browse);
+    free(a->overlay);
+    if (a->overlay_texture)
+        SDL_DestroyTexture(a->overlay_texture);
     for (i = 0; i < 2; i++)
         if (a->pads[i])
             SDL_GameControllerClose(a->pads[i]);

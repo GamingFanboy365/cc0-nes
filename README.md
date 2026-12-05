@@ -67,25 +67,30 @@ cc -std=c99 -Isrc/core src/core/*.c tests/cpu_test.c -o cpu_test
 | Arrow keys | D-pad |
 | X / Z | A / B |
 | Enter / Right Shift | Start / Select |
-| Esc | Menu |
+| Alt, F10 or Esc | Menu bar (Alt+letter opens one menu) |
+| Ctrl+O / Ctrl+Q | Open ROM / Quit |
 | P | Pause |
 | F5 | Reset |
 | Tab (hold) | Fast-forward |
 | F12 | Screenshot |
 | F11 or Alt+Enter | Fullscreen |
 
-All of these can be changed in the menu (Controls), for the keyboard and for
-gamepads. Gamepads work automatically, with buttons matching the physical
-layout; the Guide button (or Back+Start) opens the menu, which also works
-with the mouse.
+In a window, Zerocart has a classic menu bar (File, Emulation, Video,
+Sound, Input, Help) with dropdowns, drawn with our own pixel font so it
+looks the same on every system. Settings that need more room, like the
+file browser and key remapping, open in dialog windows. In fullscreen, and
+from a gamepad (Guide, or Back+Start) or a right click, the same screens
+fill the picture instead, so you can do everything from the couch.
 
-The menu opens ROMs through its own file browser and keeps a list of recent
-games. It also has reset and power-cycle, video settings (window size,
-fullscreen, hue, saturation, which PPU revision's colours to show) and sound
-settings. You can also drop a ROM file onto the window.
+Keys, gamepad buttons and hotkeys can all be changed (Input menu).
+Gamepads work automatically, with buttons matching the physical layout.
+The menus open ROMs through their own file browser and keep a list of
+recent games. They also have pause, reset and power-cycle, window size,
+fullscreen, colours (which PPU revision, hue, saturation), volume and mute.
+You can also drop a ROM file onto the window.
 
-Screenshots are 256x240 PNGs of the game picture alone, without the menu or
-window scaling. Settings and screenshots are kept in your user data folder
+Screenshots are always 256x240 PNGs of the game picture alone, whatever the
+window size, without menus. Settings and screenshots are kept in your user data folder
 (`~/.local/share/cc0-nes/Zerocart/` on Linux,
 `%APPDATA%\cc0-nes\Zerocart\` on Windows,
 `~/Library/Application Support/cc0-nes/Zerocart/` on macOS) in a readable

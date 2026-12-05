@@ -72,6 +72,7 @@ if(ZEROCART_SDL2)
             frontends/sdl2/files.c
             frontends/sdl2/main.c
             frontends/sdl2/menu.c
+            frontends/sdl2/menubar.c
             frontends/sdl2/settings.c
         )
         target_link_libraries(zerocart PRIVATE zerocart_core zerocart_frontend_common
