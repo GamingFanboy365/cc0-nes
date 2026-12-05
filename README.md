@@ -87,7 +87,9 @@ Gamepads work automatically, with buttons matching the physical layout.
 The menus open ROMs through their own file browser and keep a list of
 recent games. They also have pause, reset and power-cycle, window size,
 fullscreen, colours (which PPU revision, hue, saturation), volume and mute.
-You can also drop a ROM file onto the window.
+You can also drop a ROM file onto the window. The game pauses by itself
+while a menu is open or the window is minimized, and carries on when you
+come back.
 
 Screenshots are always 256x240 PNGs of the game picture alone, whatever the
 window size, without menus. Settings and screenshots are kept in your user data folder

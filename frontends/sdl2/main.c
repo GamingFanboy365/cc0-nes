@@ -836,6 +836,17 @@ static void handle_event(app *a, const SDL_Event *e)
             keys_held = 0; /* don't leave buttons stuck down */
             a->bar_alt = 0; /* Alt+Tab mustn't open the menu bar */
         }
+        /* A minimized or hidden window pauses the game until it's back. */
+        if (e->window.event == SDL_WINDOWEVENT_MINIMIZED
+            || e->window.event == SDL_WINDOWEVENT_HIDDEN) {
+            a->minimized = 1;
+            keys_held = 0;
+            a->mouse_fire = 0;
+        } else if (e->window.event == SDL_WINDOWEVENT_RESTORED
+                   || e->window.event == SDL_WINDOWEVENT_SHOWN
+                   || e->window.event == SDL_WINDOWEVENT_MAXIMIZED) {
+            a->minimized = 0;
+        }
         break;
     case SDL_DROPFILE:
         app_load_rom(a, e->drop.file);
@@ -1140,7 +1151,8 @@ int main(int argc, char **argv)
         keys = SDL_GetKeyboardState(NULL);
         speed = (a->cfg.hotkey[HOTKEY_FAST_FORWARD] != SDL_SCANCODE_UNKNOWN
                  && keys[a->cfg.hotkey[HOTKEY_FAST_FORWARD]]) ? FAST_FORWARD_SPEED : 1;
-        if (a->rom && !a->paused && a->screen == SCREEN_NONE && !menubar_is_open(a)) {
+        if (a->rom && !a->paused && !a->minimized && a->screen == SCREEN_NONE
+            && !menubar_is_open(a)) {
             update_input(a);
             for (k = 0; k < speed; k++)
                 nes_run_frame(&a->console);

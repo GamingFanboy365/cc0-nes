@@ -76,6 +76,7 @@ typedef struct app {
     uint32_t pixels[PPU_WIDTH * PPU_HEIGHT];
 
     int paused;
+    int minimized;        /* window minimized or hidden: the game waits */
     int running;
 
     /* Settings, and where they're saved (empty: don't save). */
