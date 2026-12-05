@@ -1,7 +1,8 @@
 # Zerocart
 
 Zerocart is a from-scratch emulator for the NES, written in portable C99 and
-dedicated to the **public domain** under [CC0 1.0](LICENSE). It aims to run on
+dedicated to the **public domain** under [CC0 1.0](LICENSE). The project
+identifier, **cc0-nes**, says it up front: a public-domain NES emulator. It aims to run on
 as many devices as possible, with Linux as a first-class platform.
 
 > **Not affiliated with Nintendo.** "NES" is used only to describe the
@@ -16,7 +17,7 @@ as many devices as possible, with Linux as a first-class platform.
 | PPU (2C02) | Done: dot-by-dot rendering, sprites, sprite 0 hit, scrolling, NMI timing, OAM DMA |
 | Palette | Generated from our own NTSC signal model, with hue/saturation settings |
 | Controllers | Standard controller on both ports |
-| APU (sound) | Not started |
+| APU (sound) | Done: both pulse channels, triangle, noise, DMC samples (with CPU stalls), frame counter and IRQs, non-linear mixer, the console's output filters |
 | Cartridges | iNES and NES 2.0 files; mapper 0 (NROM) |
 | Front-ends | Desktop app (SDL2: Linux, Windows, macOS); headless runner (PNG screenshots, scripted input) |
 
@@ -73,8 +74,8 @@ cc -std=c99 -Isrc/core src/core/*.c tests/cpu_test.c -o cpu_test
 | Esc | Quit |
 
 Gamepads work automatically, with buttons matching the physical layout. You
-can also drop a ROM file onto the window. `--scale N` sets the window size and
-`--vsync` syncs to the monitor.
+can also drop a ROM file onto the window. `--scale N` sets the window size,
+`--vsync` syncs to the monitor and `--mute` turns sound off.
 
 ### Running a game without a window
 
@@ -86,7 +87,8 @@ screenshots. It's for testing, not playing:
 ```
 
 Buttons are `a b s(elect) t(start) u d l r`; `--press r@200-600` holds Right
-from frame 200 to 600. Run it without arguments for all options.
+from frame 200 to 600. `--wav out.wav` saves the sound. Run it without
+arguments for all options.
 
 ### Running nestest
 
@@ -118,4 +120,5 @@ Everything in this repository is dedicated to the public domain under
 [CC0 1.0 Universal](LICENSE). You may use it for any purpose without
 asking or giving credit. Contributions are accepted only under the same terms.
 See [CLAUDE.md](CLAUDE.md) for the rules that keep the dedication valid,
-and [ROADMAP.md](ROADMAP.md) for what comes next.
+[docs/REFERENCES.md](docs/REFERENCES.md) for the hardware documentation each
+part is based on, and [ROADMAP.md](ROADMAP.md) for what comes next.

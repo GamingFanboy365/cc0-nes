@@ -8,7 +8,9 @@ dependencies and tests has to keep that dedication valid.
 
 - Goal: run on as many devices as possible; Linux is a first-class target and
   is tested in CI. Keep platform-specific code out of the core.
-- Names: product "Zerocart", programs `zerocart` / `zerocart-headless`, CMake
+- Names: product "Zerocart"; project identifier and repository `cc0-nes`
+  (kept on purpose to put the public-domain dedication first, don't rename
+  it); programs `zerocart` / `zerocart-headless`, CMake
   options and include guards `ZEROCART_*`. Don't put Nintendo trademarks in
   product names.
 - **C99**, chosen so the core builds on any platform with a C compiler. Keep
@@ -48,6 +50,8 @@ be either **original work written for this repo** or **already public domain / C
 - Facts aren't copyrightable: opcode timings, register layouts, mapper bank
   layouts and cycle counts can be implemented from docs. Don't paste large
   blocks of prose or tables from docs into the repo; write our own.
+- Record the hardware documentation each component is based on in
+  `docs/REFERENCES.md`, adding a row whenever a component is added.
 
 ### Dependencies
 - The emulator core should have **no third-party dependencies**.

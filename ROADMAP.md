@@ -68,13 +68,15 @@ Goal: NROM games playable with keyboard/gamepad, video and (silent) timing.
 - [x] Window scaling, pause, reset, frame pacing to 60.0988 Hz
 - [x] Keyboard and gamepad mapping
 
-## Milestone 5: APU (sound)
+## Milestone 5: APU (sound) ✅
 
-- [ ] Two pulse channels, triangle, noise
-- [ ] Frame counter (4/5-step) and frame IRQ
-- [ ] DMC, with its DMA stealing CPU cycles
-- [ ] Non-linear mixer, band-limited resampling to the host rate
-- [ ] Audio output in the desktop front-end, synced to video
+- [x] Two pulse channels, triangle, noise
+- [x] Frame counter (4/5-step) and frame IRQ
+- [x] DMC, with its DMA stealing CPU cycles
+- [x] Non-linear mixer and the console's output filters
+- [x] Resampling to the host rate (averaging for now)
+- [ ] Band-limited resampling, our own implementation (cleaner highs)
+- [x] Audio output in the desktop front-end, synced to video
 
 ## Milestone 6: mappers (game coverage)
 

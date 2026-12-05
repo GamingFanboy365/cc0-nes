@@ -9,6 +9,7 @@
  *     --png FILE            write the last frame as a PNG
  *     --png-every N PREFIX  also write PREFIX-<frame>.png every N frames
  *     --hash                print a hash of the last frame (for tests)
+ *     --wav FILE            write all audio as a 48 kHz mono WAV file
  *
  * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
@@ -93,6 +94,34 @@ static int save_png(const char *path)
 }
 
 /* FNV-1a over the 9-bit framebuffer values. */
+/* Minimal WAV writer: 16-bit mono PCM. The header is patched at the end. */
+static void put_le(unsigned char *p, unsigned long v, int bytes)
+{
+    int i;
+    for (i = 0; i < bytes; i++)
+        p[i] = (unsigned char)(v >> (8 * i));
+}
+
+static void wav_header(FILE *f, unsigned long samples, unsigned rate)
+{
+    unsigned char h[44];
+    unsigned long data_bytes = samples * 2u;
+    memcpy(h, "RIFF", 4);
+    put_le(h + 4, 36u + data_bytes, 4);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    put_le(h + 16, 16, 4);       /* fmt chunk size */
+    put_le(h + 20, 1, 2);        /* PCM */
+    put_le(h + 22, 1, 2);        /* mono */
+    put_le(h + 24, rate, 4);
+    put_le(h + 28, rate * 2u, 4);
+    put_le(h + 32, 2, 2);        /* block align */
+    put_le(h + 34, 16, 2);       /* bits per sample */
+    memcpy(h + 36, "data", 4);
+    put_le(h + 40, data_bytes, 4);
+    fseek(f, 0, SEEK_SET);
+    fwrite(h, 1, sizeof h, f);
+}
+
 static unsigned long long frame_hash(void)
 {
     unsigned long long h = 1469598103934665603ull;
@@ -110,7 +139,7 @@ static void usage(const char *prog)
 {
     fprintf(stderr,
             "usage: %s ROM [--frames N] [--press BTNS@F[-G]]... [--png FILE]\n"
-            "       [--png-every N PREFIX] [--hash]\n", prog);
+            "       [--png-every N PREFIX] [--hash] [--wav FILE]\n", prog);
 }
 
 int main(int argc, char **argv)
@@ -118,7 +147,9 @@ int main(int argc, char **argv)
     press presses[MAX_PRESSES];
     int npresses = 0, want_hash = 0, i;
     long frames = 60, png_every = 0, frame;
-    const char *png_path = NULL, *png_prefix = NULL, *rom_path = NULL;
+    const char *png_path = NULL, *png_prefix = NULL, *rom_path = NULL, *wav_path = NULL;
+    FILE *wav = NULL;
+    unsigned long wav_samples = 0;
     unsigned char *rom;
     size_t rom_size = 0;
     cart_result r;
@@ -137,6 +168,8 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--png-every") == 0 && i + 2 < argc) {
             png_every = strtol(argv[++i], NULL, 10);
             png_prefix = argv[++i];
+        } else if (strcmp(argv[i], "--wav") == 0 && i + 1 < argc) {
+            wav_path = argv[++i];
         } else if (strcmp(argv[i], "--hash") == 0) {
             want_hash = 1;
         } else if (argv[i][0] != '-' && !rom_path) {
@@ -168,6 +201,16 @@ int main(int argc, char **argv)
     }
     nes_power(&console);
 
+    if (wav_path) {
+        wav = fopen(wav_path, "wb");
+        if (!wav) {
+            fprintf(stderr, "cannot write %s\n", wav_path);
+            free(rom);
+            return 1;
+        }
+        wav_header(wav, 0, APU_DEFAULT_SAMPLE_RATE);
+    }
+
     for (frame = 0; frame < frames; frame++) {
         uint8_t buttons = 0;
         int k;
@@ -176,6 +219,21 @@ int main(int argc, char **argv)
                 buttons |= presses[k].buttons;
         nes_set_buttons(&console, 0, buttons);
         nes_run_frame(&console);
+
+        {
+            int16_t samples[2048];
+            size_t got;
+            while ((got = nes_read_samples(&console, samples, 2048)) > 0) {
+                if (wav) {
+                    unsigned char bytes[4096];
+                    size_t s;
+                    for (s = 0; s < got; s++)
+                        put_le(bytes + 2 * s, (unsigned long)(uint16_t)samples[s], 2);
+                    fwrite(bytes, 2, got, wav);
+                    wav_samples += got;
+                }
+            }
+        }
 
         if (png_every > 0 && (frame + 1) % png_every == 0) {
             char name[1024];
@@ -189,6 +247,10 @@ int main(int argc, char **argv)
         }
     }
 
+    if (wav) {
+        wav_header(wav, wav_samples, APU_DEFAULT_SAMPLE_RATE);
+        fclose(wav);
+    }
     if (png_path && !save_png(png_path)) {
         free(rom);
         return 1;

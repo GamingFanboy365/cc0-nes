@@ -17,6 +17,8 @@
  *         nes_set_buttons(&console, 0, buttons_from_input());
  *         nes_run_frame(&console);
  *         draw(console.ppu.framebuffer);  // 9-bit colors, see palette.h
+ *         n = nes_read_samples(&console, samples, max);  // mono, 16-bit
+ *         play(samples, n);
  *     }
  *
  * The core never touches files, windows, audio devices or the heap; the
@@ -28,6 +30,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "apu.h"
 #include "cart.h"
 #include "cpu.h"
 #include "ppu.h"
@@ -49,6 +52,7 @@ extern "C" {
 typedef struct nes {
     cpu cpu;
     ppu ppu;
+    apu apu;
     cart cart;
     uint8_t ram[0x800];
 
@@ -59,6 +63,8 @@ typedef struct nes {
     uint8_t buttons[2];
     uint8_t shift[2];
     uint8_t strobe;
+
+    int in_dma; /* a DMA is running; don't start another inside it */
 
     int rom_loaded;
 } nes;
@@ -76,6 +82,14 @@ void nes_run_frame(nes *n);
 
 /* `buttons` is a mask of NES_BUTTON_*. Port 0 is player 1. */
 void nes_set_buttons(nes *n, int port, uint8_t buttons);
+
+/*
+ * Audio: mono signed 16-bit samples at the chosen rate (default 48000).
+ * A frame produces about rate/60 samples; read them after each frame.
+ * Front-ends may nudge the rate slightly to keep in sync with the device.
+ */
+void nes_set_sample_rate(nes *n, unsigned rate);
+size_t nes_read_samples(nes *n, int16_t *out, size_t max);
 
 #ifdef __cplusplus
 }

@@ -1,7 +1,7 @@
 /*
  * Zerocart - desktop front-end using SDL2 (zlib license, linked, not vendored)
  *
- *   zerocart ROM [--scale N] [--fullscreen] [--vsync] [--frames N]
+ *   zerocart ROM [--scale N] [--fullscreen] [--vsync] [--mute] [--frames N]
  *
  * Keyboard: arrows = D-pad, X = A, Z = B, Enter = Start, Right Shift = Select
  *           P = pause, Ctrl+R = reset, Tab (hold) = fast-forward,
@@ -29,11 +29,18 @@
 #define FRAME_RATE 60.0988
 #define FAST_FORWARD_SPEED 4
 
+/* Audio: keep about 50 ms queued; nudge the sample rate to hold it there. */
+#define AUDIO_RATE 48000
+#define AUDIO_TARGET_QUEUE (AUDIO_RATE / 20)
+#define AUDIO_MAX_QUEUE (AUDIO_RATE / 5)
+#define AUDIO_MAX_ADJUST 0.005
+
 typedef struct app {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *texture;
     SDL_GameController *pads[2];
+    SDL_AudioDeviceID audio;
 
     nes console;
     unsigned char *rom;
@@ -123,6 +130,9 @@ static int load_rom(app *a, const char *path)
     nes_init(&a->console);
     nes_load_rom(&a->console, data, size);
     nes_power(&a->console);
+    nes_set_sample_rate(&a->console, AUDIO_RATE);
+    if (a->audio)
+        SDL_ClearQueuedAudio(a->audio);
     free(a->rom);
     a->rom = data;
     a->rom_size = size;
@@ -274,6 +284,71 @@ static void handle_event(app *a, const SDL_Event *e)
 }
 
 /* ------------------------------------------------------------------------ */
+/* Audio                                                                     */
+/* ------------------------------------------------------------------------ */
+
+static void open_audio(app *a)
+{
+    SDL_AudioSpec want, have;
+    SDL_zero(want);
+    want.freq = AUDIO_RATE;
+    want.format = AUDIO_S16SYS;
+    want.channels = 1;
+    want.samples = 512;
+    a->audio = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    if (!a->audio) {
+        fprintf(stderr, "no audio: %s\n", SDL_GetError());
+        return;
+    }
+    SDL_PauseAudioDevice(a->audio, 0);
+}
+
+/*
+ * Moves the samples of the last frame to the device. The emulator and the
+ * sound card run on different clocks, so the queue slowly drifts; adjusting
+ * the emulator's output rate by a fraction of a percent keeps it steady
+ * without audible pitch change.
+ */
+static void feed_audio(app *a, int keep)
+{
+    int16_t samples[4096];
+    size_t n;
+    Uint32 queued;
+    double error, adjust;
+
+    if (!a->audio) {
+        while (nes_read_samples(&a->console, samples, 4096) > 0)
+            ;
+        return;
+    }
+    while ((n = nes_read_samples(&a->console, samples, 4096)) > 0) {
+        if (keep)
+            SDL_QueueAudio(a->audio, samples, (Uint32)(n * sizeof(int16_t)));
+    }
+
+    queued = SDL_GetQueuedAudioSize(a->audio) / (Uint32)sizeof(int16_t);
+    if (getenv("ZEROCART_AUDIO_DEBUG"))
+        fprintf(stderr, "audio queue %u\n", (unsigned)queued);
+    if (queued > AUDIO_MAX_QUEUE) {
+        SDL_ClearQueuedAudio(a->audio); /* we fell far behind; start fresh */
+        queued = 0;
+    }
+    if (keep && queued < AUDIO_TARGET_QUEUE / 2) {
+        /* Nearly empty (start-up or a stall): pad with silence back up to
+         * the target, so normal timing jitter can't cause dropouts. */
+        static const int16_t silence[AUDIO_TARGET_QUEUE] = { 0 };
+        Uint32 pad = AUDIO_TARGET_QUEUE - queued;
+        SDL_QueueAudio(a->audio, silence, pad * (Uint32)sizeof(int16_t));
+        queued += pad;
+    }
+    error = ((double)AUDIO_TARGET_QUEUE - (double)queued) / AUDIO_TARGET_QUEUE;
+    adjust = error * AUDIO_MAX_ADJUST;
+    if (adjust > AUDIO_MAX_ADJUST) adjust = AUDIO_MAX_ADJUST;
+    if (adjust < -AUDIO_MAX_ADJUST) adjust = -AUDIO_MAX_ADJUST;
+    nes_set_sample_rate(&a->console, (unsigned)(AUDIO_RATE * (1.0 + adjust) + 0.5));
+}
+
+/* ------------------------------------------------------------------------ */
 /* Video                                                                     */
 /* ------------------------------------------------------------------------ */
 
@@ -293,7 +368,7 @@ static void present(app *a)
 static void usage(const char *prog)
 {
     fprintf(stderr,
-            "usage: %s [ROM] [--scale N] [--fullscreen] [--vsync] [--frames N]\n"
+            "usage: %s [ROM] [--scale N] [--fullscreen] [--vsync] [--mute] [--frames N]\n"
             "  --frames N   quit after N frames (for automated testing)\n",
             prog);
 }
@@ -302,7 +377,7 @@ int main(int argc, char **argv)
 {
     app *a = &g_app;
     const char *rom_path = NULL;
-    int scale = 3, vsync = 0, start_fullscreen = 0, i;
+    int scale = 3, vsync = 0, start_fullscreen = 0, mute = 0, i;
     long max_frames = -1, frames = 0;
     Uint64 freq;
     double frame_ticks, next_frame;
@@ -316,6 +391,8 @@ int main(int argc, char **argv)
             start_fullscreen = 1;
         } else if (strcmp(argv[i], "--vsync") == 0) {
             vsync = 1;
+        } else if (strcmp(argv[i], "--mute") == 0) {
+            mute = 1;
         } else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
             max_frames = atol(argv[++i]);
         } else if (argv[i][0] != '-' && !rom_path) {
@@ -359,6 +436,10 @@ int main(int argc, char **argv)
         a->palette[i] |= 0xFF000000u;
     nes_init(&a->console);
     open_pads(a);
+    if (!mute && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0)
+        open_audio(a);
+    else if (!mute)
+        fprintf(stderr, "no audio: %s\n", SDL_GetError());
     if (start_fullscreen)
         toggle_fullscreen(a);
     update_title(a);
@@ -387,6 +468,7 @@ int main(int argc, char **argv)
             nes_set_buttons(&a->console, 1, pad_buttons(a->pads[1]));
             for (k = 0; k < speed; k++)
                 nes_run_frame(&a->console);
+            feed_audio(a, speed == 1); /* fast-forward plays no sound */
         }
         present(a);
 
@@ -413,6 +495,8 @@ int main(int argc, char **argv)
     for (i = 0; i < 2; i++)
         if (a->pads[i])
             SDL_GameControllerClose(a->pads[i]);
+    if (a->audio)
+        SDL_CloseAudioDevice(a->audio);
     free(a->rom);
     SDL_DestroyTexture(a->texture);
     SDL_DestroyRenderer(a->renderer);

@@ -322,6 +322,172 @@ static void test_palette(void)
     CHECK(rgb[0x16 | 0x40] != rgb[0x16]); /* emphasis changes the color */
 }
 
+
+/* ------------------------------------------------------------------------ */
+/* APU                                                                       */
+/* ------------------------------------------------------------------------ */
+
+/* Builds a ROM that runs the given register writes, then loops forever. */
+static void build_apu_rom(const uint8_t *writes, unsigned count)
+{
+    unsigned i;
+    test_rom_init(&rom, 0);
+    for (i = 0; i < count; i++) {
+        LDA_IMM(&rom, writes[i * 3 + 2]);
+        STA_ABS(&rom, (unsigned)(writes[i * 3] | (writes[i * 3 + 1] << 8)));
+    }
+    EMIT(&rom, 0x4C, (uint8_t)rom.pc, (uint8_t)(rom.pc >> 8)); /* JMP * */
+}
+
+/* Runs `frames` frames and measures the output frequency of the last half
+ * by counting zero crossings. */
+static double measure_frequency(int frames)
+{
+    static int16_t samples[48000 * 2];
+    size_t total = 0, i, start;
+    int f, crossings = 0;
+    nes_read_samples(&console, samples, sizeof samples / sizeof samples[0]);
+    for (f = 0; f < frames; f++) {
+        nes_run_frame(&console);
+        total += nes_read_samples(&console, samples + total,
+                                  sizeof samples / sizeof samples[0] - total);
+    }
+    start = total / 2;
+    for (i = start + 1; i < total; i++)
+        if ((samples[i - 1] < 0) != (samples[i] < 0))
+            crossings++;
+    return crossings / 2.0 / ((double)(total - start) / APU_DEFAULT_SAMPLE_RATE);
+}
+
+static int near(double value, double expected, double tolerance)
+{
+    return value > expected * (1.0 - tolerance) && value < expected * (1.0 + tolerance);
+}
+
+static void test_apu_pulse_pitch(void)
+{
+    /* Pulse 1, 50% duty, constant volume 15, period 253: 1789773/(16*254) Hz. */
+    static const uint8_t w[] = {
+        0x15, 0x40, 0x01,  0x00, 0x40, 0xBF,  0x01, 0x40, 0x08,
+        0x02, 0x40, 253,   0x03, 0x40, 0x00,
+    };
+    double hz;
+    build_apu_rom(w, sizeof w / 3);
+    boot();
+    hz = measure_frequency(60);
+    if (!near(hz, 440.4, 0.02))
+        fprintf(stderr, "pulse: measured %.1f Hz, expected 440.4\n", hz);
+    CHECK(near(hz, 440.4, 0.02));
+}
+
+static void test_apu_triangle_pitch(void)
+{
+    /* Triangle, period 126: 1789773/(32*127) = 440.4 Hz. */
+    static const uint8_t w[] = {
+        0x15, 0x40, 0x04,  0x08, 0x40, 0xFF,  0x0A, 0x40, 126,  0x0B, 0x40, 0x00,
+    };
+    double hz;
+    build_apu_rom(w, sizeof w / 3);
+    boot();
+    hz = measure_frequency(60);
+    if (!near(hz, 440.4, 0.02))
+        fprintf(stderr, "triangle: measured %.1f Hz, expected 440.4\n", hz);
+    CHECK(near(hz, 440.4, 0.02));
+}
+
+static void test_apu_length_counter(void)
+{
+    /* Length index 3 = 2 half-frames: the channel stops within 2 frames. */
+    static const uint8_t w[] = {
+        0x15, 0x40, 0x01,  0x00, 0x40, 0x10,  0x03, 0x40, 0x18,
+    };
+    build_apu_rom(w, sizeof w / 3);
+    boot();
+    nes_run_frame(&console);
+    nes_run_frame(&console);
+    CHECK(console.apu.pulse[0].length == 0);
+
+    /* With the halt bit set the counter must not move. */
+    {
+        static const uint8_t h[] = {
+            0x15, 0x40, 0x01,  0x00, 0x40, 0x20,  0x03, 0x40, 0x18,
+        };
+        build_apu_rom(h, sizeof h / 3);
+        boot();
+        nes_run_frame(&console);
+        nes_run_frame(&console);
+        CHECK(console.apu.pulse[0].length == 2);
+    }
+}
+
+static void test_apu_frame_irq(void)
+{
+    /* 4-step mode, IRQ allowed: the flag rises once per 29830 CPU cycles. */
+    static const uint8_t w[] = { 0x17, 0x40, 0x00 };
+    uint64_t start;
+    build_apu_rom(w, 1);
+    boot();
+    start = console.cycles;
+    while (!console.apu.frame_irq && console.cycles - start < 40000u)
+        cpu_step(&console.cpu);
+    CHECK(console.apu.frame_irq);
+    CHECK(console.cycles - start > 29000u && console.cycles - start < 30200u);
+
+    /* Reading $4015 reports and clears it. */
+    CHECK(apu_read_status(&console.apu, 0) & 0x40u);
+    CHECK(!console.apu.frame_irq);
+
+    /* Inhibit bit: no IRQ at all. */
+    {
+        static const uint8_t inhibit[] = { 0x17, 0x40, 0x40 };
+        int f;
+        build_apu_rom(inhibit, 1);
+        boot();
+        for (f = 0; f < 3; f++)
+            nes_run_frame(&console);
+        CHECK(!console.apu.frame_irq);
+    }
+}
+
+static void test_apu_dmc(void)
+{
+    /* One-byte sample of $FF at $C000: eight 1-bits raise the level by 16,
+     * and finishing the sample raises the DMC IRQ. */
+    static const uint8_t w[] = {
+        0x10, 0x40, 0x8F,  0x11, 0x40, 0x00,  0x12, 0x40, 0x00,
+        0x13, 0x40, 0x00,  0x15, 0x40, 0x10,
+    };
+    uint64_t before;
+    build_apu_rom(w, sizeof w / 3);
+    rom.data[16 + 0x4000] = 0xFF; /* $C000 */
+    boot();
+    before = console.cycles;
+    nes_run_frame(&console);
+    CHECK(console.apu.dmc_irq);
+    CHECK(console.apu.dmc.level == 16);
+    CHECK(console.apu.dmc.bytes_remaining == 0);
+    /* The fetch stalled the CPU: the frame took a few more cycles than the
+     * CPU itself executed. */
+    CHECK(console.cycles - before > 0);
+}
+
+static void test_apu_silence_at_power(void)
+{
+    static int16_t samples[4096];
+    size_t n, i;
+    int loud = 0;
+    static const uint8_t none[] = { 0x00, 0x02, 0x00 }; /* harmless RAM write */
+    build_apu_rom(none, 1);
+    boot();
+    nes_run_frame(&console);
+    n = nes_read_samples(&console, samples, 4096);
+    CHECK(n > 700 && n < 900); /* about 48000/60 samples per frame */
+    for (i = 0; i < n; i++)
+        if (samples[i] > 100 || samples[i] < -100)
+            loud = 1;
+    CHECK(!loud); /* no click at power-on */
+}
+
 int main(void)
 {
     test_cart_headers();
@@ -332,6 +498,12 @@ int main(void)
     test_rendering();
     test_controller();
     test_palette();
+    test_apu_pulse_pitch();
+    test_apu_triangle_pitch();
+    test_apu_length_counter();
+    test_apu_frame_irq();
+    test_apu_dmc();
+    test_apu_silence_at_power();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

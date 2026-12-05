@@ -14,6 +14,7 @@ endif()
 
 # The emulator core: plain C99, no dependencies, no platform code.
 add_library(zerocart_core
+    src/core/apu.c
     src/core/cart.c
     src/core/cpu.c
     src/core/nes.c

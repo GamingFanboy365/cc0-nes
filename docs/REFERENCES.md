@@ -1,0 +1,43 @@
+# References
+
+Zerocart is written from **hardware documentation and test results**, never
+from another emulator's source code (see `CLAUDE.md`). This file records, for
+each part of the emulator, which public sources describe the hardware facts it
+implements. It's here so anyone can check where the behaviour comes from.
+
+Facts about how hardware behaves (timings, register layouts, the contents of
+lookup tables) aren't copyrightable. We implement them in our own code and
+describe them in our own words. Nothing here is copied text.
+
+## General
+
+- **NESdev Wiki** — <https://www.nesdev.org/wiki/> — the community reference,
+  built largely from measurements of real consoles. Main source for all parts
+  below.
+- **Visual 6502 / Visual 2C02 / Visual 2A03** — <http://www.visual6502.org/> —
+  transistor-level simulations of the real chips, the final word on exact
+  timing questions.
+
+## By component
+
+| Component | Code | Hardware facts used | Sources |
+|---|---|---|---|
+| CPU | `src/core/cpu.c` | 6502 instruction set; cycle-by-cycle bus accesses including dummy reads/writes; interrupt polling on the second-to-last cycle; branch and NMI-hijack quirks; unofficial opcodes; no decimal mode on the 2A03 | MOS MCS6500 Hardware and Programming manuals; NESdev Wiki: *CPU*, *CPU interrupts*, *CPU unofficial opcodes*, *Status flags* |
+| Cartridges | `src/core/cart.c` | iNES and NES 2.0 header layouts; nametable mirroring; NROM board | NESdev Wiki: *iNES*, *NES 2.0*, *Mirroring*, *NROM* |
+| PPU | `src/core/ppu.c` | Registers `$2000`–`$2007`; scroll register (v/t/x/w) behaviour; 341×262 dot frame; background fetch pipeline; sprite evaluation and its overflow bug; sprite 0 hit; vblank/NMI timing; odd-frame skipped dot; power-on warm-up | NESdev Wiki: *PPU registers*, *PPU scrolling*, *PPU rendering*, *PPU frame timing*, *PPU sprite evaluation*, *PPU power up state* |
+| Palette | `src/core/palette.c` | The PPU's composite signal: voltage levels per luma, 12-phase square-wave hue generation, emphasis attenuation | NESdev Wiki: *NTSC video* (published voltage measurements); the FCC/ITU YUV↔RGB equations |
+| APU | `src/core/apu.c` | Channel registers; length counter table; envelope, sweep, linear counter; pulse duty patterns; noise LFSR and NTSC period table; DMC rate table and sample fetch; frame counter step timing; non-linear mixer formulas; output filter cut-offs | NESdev Wiki: *APU*, *APU Pulse*, *APU Triangle*, *APU Noise*, *APU DMC*, *APU Frame Counter*, *APU Length Counter*, *APU Envelope*, *APU Sweep*, *APU Mixer* |
+| Console | `src/core/nes.c` | CPU memory map; controller shift registers; OAM DMA and DMC DMA CPU stalls | NESdev Wiki: *CPU memory map*, *Standard controller*, *DMA* |
+
+## Verification
+
+These check our behaviour against real hardware without copying anything:
+
+- **nestest** (by kevtris): CPU test ROM with a reference log. Run locally
+  only; it is not included in the repository.
+- Our own CC0 test cartridges in `tests/` check exact pixels, timing, pitches
+  and register behaviour.
+- Later (milestone 7): the community test-ROM suites for the PPU, APU and
+  mappers, run locally the same way as nestest.
+
+When adding a new component, add a row here at the same time.

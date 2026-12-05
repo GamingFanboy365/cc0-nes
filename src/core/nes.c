@@ -20,8 +20,11 @@ static void tick(nes *n)
     ppu_tick(&n->ppu);
     ppu_tick(&n->ppu);
     ppu_tick(&n->ppu);
+    apu_tick(&n->apu);
     n->cycles++;
     cpu_set_nmi(&n->cpu, n->ppu.nmi_out);
+    cpu_set_irq(&n->cpu, CPU_IRQ_APU_FRAME, n->apu.frame_irq);
+    cpu_set_irq(&n->cpu, CPU_IRQ_APU_DMC, n->apu.dmc_irq);
     cpu_set_irq(&n->cpu, CPU_IRQ_MAPPER, n->cart.irq);
 }
 
@@ -52,7 +55,7 @@ static uint8_t bus_peek(nes *n, uint16_t addr)
     if (addr == 0x4017u)
         return read_controller(n, 1);
     if (addr == 0x4015u)
-        return (uint8_t)(n->open_bus & 0x20u); /* APU status: no APU yet */
+        return apu_read_status(&n->apu, n->open_bus);
     if (addr < 0x4020u)
         return n->open_bus;
     return cart_cpu_read(&n->cart, addr, n->open_bus);
@@ -62,6 +65,7 @@ static uint8_t bus_peek(nes *n, uint16_t addr)
 static void oam_dma(nes *n, uint8_t page)
 {
     unsigned i;
+    n->in_dma = 1;
     tick(n);              /* halt cycle */
     if (n->cycles & 1u)
         tick(n);          /* align to a read cycle */
@@ -73,11 +77,34 @@ static void oam_dma(nes *n, uint8_t page)
         tick(n);
         ppu_write_oam(&n->ppu, v);
     }
+    n->in_dma = 0;
+}
+
+/*
+ * DMC sample fetch: the CPU is halted for about 4 cycles while the APU reads
+ * one byte. The halt can only start on a CPU read cycle, so it's handled
+ * here, before the CPU's own read.
+ */
+static void dmc_dma(nes *n)
+{
+    uint8_t v;
+    n->in_dma = 1;
+    tick(n); /* halt */
+    tick(n); /* dummy */
+    if (n->cycles & 1u)
+        tick(n); /* align */
+    tick(n);
+    v = bus_peek(n, n->apu.dmc.address);
+    n->open_bus = v;
+    apu_dmc_fill(&n->apu, v);
+    n->in_dma = 0;
 }
 
 static uint8_t bus_read(void *ctx, uint16_t addr)
 {
     nes *n = (nes *)ctx;
+    if (n->apu.dmc.dma_request && !n->in_dma)
+        dmc_dma(n);
     tick(n);
     n->open_bus = bus_peek(n, addr);
     return n->open_bus;
@@ -102,7 +129,7 @@ static void bus_write(void *ctx, uint16_t addr, uint8_t value)
             n->shift[1] = n->buttons[1];
         }
     } else if (addr < 0x4020u) {
-        /* APU registers: not emulated yet. */
+        apu_write(&n->apu, addr, value);
     } else {
         cart_cpu_write(&n->cart, addr, value);
     }
@@ -117,6 +144,7 @@ void nes_init(nes *n)
     memset(n, 0, sizeof *n);
     cpu_init(&n->cpu, bus_read, bus_write, n);
     ppu_init(&n->ppu, &n->cart);
+    apu_power(&n->apu);
 }
 
 cart_result nes_load_rom(nes *n, const uint8_t *data, size_t size)
@@ -134,13 +162,16 @@ void nes_power(nes *n)
     n->cycles = 0;
     n->strobe = 0;
     n->shift[0] = n->shift[1] = 0;
+    n->in_dma = 0;
     ppu_power(&n->ppu);
+    apu_power(&n->apu);
     cpu_power(&n->cpu);
 }
 
 void nes_reset(nes *n)
 {
     ppu_reset(&n->ppu);
+    apu_reset(&n->apu);
     cpu_reset(&n->cpu);
 }
 
@@ -151,6 +182,16 @@ void nes_run_frame(nes *n)
     n->ppu.frame_done = 0;
     while (!n->ppu.frame_done)
         cpu_step(&n->cpu);
+}
+
+void nes_set_sample_rate(nes *n, unsigned rate)
+{
+    apu_set_sample_rate(&n->apu, rate);
+}
+
+size_t nes_read_samples(nes *n, int16_t *out, size_t max)
+{
+    return apu_read_samples(&n->apu, out, max);
 }
 
 void nes_set_buttons(nes *n, int port, uint8_t buttons)
