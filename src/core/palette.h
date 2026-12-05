@@ -1,14 +1,14 @@
 /*
- * cc0-nes - NTSC palette generator
+ * Zerocart - NTSC palette generator
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.
  * See the LICENSE file or <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
-#ifndef CC0NES_PALETTE_H
-#define CC0NES_PALETTE_H
+#ifndef ZEROCART_PALETTE_H
+#define ZEROCART_PALETTE_H
 
 #include <stdint.h>
 
@@ -40,4 +40,4 @@ void palette_generate(uint32_t rgb[PALETTE_SIZE], const palette_settings *settin
 }
 #endif
 
-#endif /* CC0NES_PALETTE_H */
+#endif /* ZEROCART_PALETTE_H */

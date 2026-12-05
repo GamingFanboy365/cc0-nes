@@ -1,7 +1,7 @@
 /*
- * cc0-nes - headless runner: plays a ROM with scripted input, no window.
+ * Zerocart - headless runner: plays a ROM with scripted input, no window.
  *
- *   cc0nes-headless ROM [options]
+ *   zerocart-headless ROM [options]
  *     --frames N            frames to run (default 60)
  *     --press BTNS@F[-G]    hold buttons from frame F to G (default F..F+5);
  *                           BTNS uses a b s(elect) t(start) u d l r,
@@ -10,7 +10,7 @@
  *     --png-every N PREFIX  also write PREFIX-<frame>.png every N frames
  *     --hash                print a hash of the last frame (for tests)
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.

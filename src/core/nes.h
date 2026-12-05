@@ -1,7 +1,7 @@
 /*
- * cc0-nes - the whole console: public API of the emulator core
+ * Zerocart - the whole console: public API of the emulator core
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.
@@ -22,8 +22,8 @@
  * The core never touches files, windows, audio devices or the heap; the
  * front-end supplies the ROM bytes and presents the output.
  */
-#ifndef CC0NES_NES_H
-#define CC0NES_NES_H
+#ifndef ZEROCART_NES_H
+#define ZEROCART_NES_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -81,4 +81,4 @@ void nes_set_buttons(nes *n, int port, uint8_t buttons);
 }
 #endif
 
-#endif /* CC0NES_NES_H */
+#endif /* ZEROCART_NES_H */

@@ -1,14 +1,14 @@
 /*
- * cc0-nes - cartridges: ROM file parsing and mappers
+ * Zerocart - cartridges: ROM file parsing and mappers
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.
  * See the LICENSE file or <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
-#ifndef CC0NES_CART_H
-#define CC0NES_CART_H
+#ifndef ZEROCART_CART_H
+#define ZEROCART_CART_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -75,4 +75,4 @@ void cart_ppu_write(cart *c, uint8_t *ciram, uint16_t addr, uint8_t value);
 }
 #endif
 
-#endif /* CC0NES_CART_H */
+#endif /* ZEROCART_CART_H */

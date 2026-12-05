@@ -1,7 +1,7 @@
 /*
- * cc0-nes - the whole console: bus, timing and controllers
+ * Zerocart - the whole console: bus, timing and controllers
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.

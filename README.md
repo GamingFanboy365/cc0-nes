@@ -1,7 +1,8 @@
-# cc0-nes
+# Zerocart
 
-A from-scratch emulator for the NES, written in portable C99 and dedicated to
-the **public domain** under [CC0 1.0](LICENSE).
+Zerocart is a from-scratch emulator for the NES, written in portable C99 and
+dedicated to the **public domain** under [CC0 1.0](LICENSE). It aims to run on
+as many devices as possible, with Linux as a first-class platform.
 
 > **Not affiliated with Nintendo.** "NES" is used only to describe the
 > hardware being emulated. CC0 covers this project's code, not anyone's
@@ -17,11 +18,24 @@ the **public domain** under [CC0 1.0](LICENSE).
 | Controllers | Standard controller on both ports |
 | APU (sound) | Not started |
 | Cartridges | iNES and NES 2.0 files; mapper 0 (NROM) |
-| Front-ends | Headless runner (PNG screenshots, scripted input). Desktop app not started |
+| Front-ends | Desktop app (SDL2: Linux, Windows, macOS); headless runner (PNG screenshots, scripted input) |
 
 ## Building
 
-You need a C99 compiler and CMake 3.10 or newer. No other dependencies.
+You need a C99 compiler and CMake 3.10 or newer. The desktop app also needs
+[SDL2](https://libsdl.org) (zlib license); without it, everything else still
+builds.
+
+On Debian/Ubuntu:
+
+```bash
+sudo apt install build-essential cmake libsdl2-dev
+```
+
+On Fedora: `sudo dnf install gcc cmake SDL2-devel`. On macOS: `brew install
+cmake sdl2`. On Windows, or anywhere SDL2 isn't installed, add
+`-DZEROCART_FETCH_SDL2=ON` to the first command below, and CMake downloads and
+builds SDL2 for you.
 
 ```bash
 cmake -S . -B build
@@ -41,13 +55,34 @@ The core uses only standard C, so you can also build it without CMake:
 cc -std=c99 -Isrc/core src/core/*.c tests/cpu_test.c -o cpu_test
 ```
 
+### Playing
+
+```bash
+./build/zerocart game.nes
+```
+
+| Keyboard | Does |
+|---|---|
+| Arrow keys | D-pad |
+| X / Z | A / B |
+| Enter / Right Shift | Start / Select |
+| P | Pause |
+| Ctrl+R | Reset |
+| Tab (hold) | Fast-forward |
+| F11 or Alt+Enter | Fullscreen |
+| Esc | Quit |
+
+Gamepads work automatically, with buttons matching the physical layout. You
+can also drop a ROM file onto the window. `--scale N` sets the window size and
+`--vsync` syncs to the monitor.
+
 ### Running a game without a window
 
-`cc0nes-headless` runs a ROM with scripted button presses and saves PNG
+`zerocart-headless` runs a ROM with scripted button presses and saves PNG
 screenshots. It's for testing, not playing:
 
 ```bash
-./build/cc0nes-headless game.nes --frames 600 --press t@100 --press r@200-600 --png out.png
+./build/zerocart-headless game.nes --frames 600 --press t@100 --press r@200-600 --png out.png
 ```
 
 Buttons are `a b s(elect) t(start) u d l r`; `--press r@200-600` holds Right
@@ -60,7 +95,7 @@ from frame 200 to 600. Run it without arguments for all options.
 point the build at it:
 
 ```bash
-cmake -S . -B build -DCC0NES_NESTEST_DIR=/path/to/folder
+cmake -S . -B build -DZEROCART_NESTEST_DIR=/path/to/folder
 ```
 
 Without it, the `nestest` test shows as skipped.
@@ -69,12 +104,13 @@ Without it, the `nestest` test shows as skipped.
 
 ```
 src/core/        emulator core: pure C99, no dependencies, no platform code
+frontends/sdl2/  desktop app
 tools/headless/  command-line runner with PNG screenshots
 tests/           unit tests (self-contained) and runners for external test ROMs
 ```
 
-Front-ends for specific platforms (desktop, web, consoles) will live
-separately and depend on the core, never the other way round.
+Each front-end lives in its own folder and depends on the core, never the
+other way round. Ports to more devices are added the same way.
 
 ## License
 

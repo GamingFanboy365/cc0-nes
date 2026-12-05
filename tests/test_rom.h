@@ -1,15 +1,15 @@
 /*
- * cc0-nes - helpers for building tiny test cartridges in memory.
+ * Zerocart - helpers for building tiny test cartridges in memory.
  * All test ROMs made with this are original CC0 code, not third-party ROMs.
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.
  * See the LICENSE file or <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
-#ifndef CC0NES_TEST_ROM_H
-#define CC0NES_TEST_ROM_H
+#ifndef ZEROCART_TEST_ROM_H
+#define ZEROCART_TEST_ROM_H
 
 #include <stdint.h>
 #include <string.h>
@@ -73,4 +73,4 @@ static void test_rom_solid_tile(test_rom *r, unsigned table, unsigned tile, unsi
     memset(t + 8, (color & 2u) ? 0xFF : 0x00, 8);
 }
 
-#endif /* CC0NES_TEST_ROM_H */
+#endif /* ZEROCART_TEST_ROM_H */

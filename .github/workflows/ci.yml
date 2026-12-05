@@ -1,4 +1,4 @@
-# Builds and tests the core on several OSes and compilers to keep it portable.
+# Builds and tests Zerocart on several OSes and compilers to keep it portable.
 name: ci
 
 on:
@@ -11,16 +11,35 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest,  cc: gcc }
-          - { os: ubuntu-latest,  cc: clang }
-          - { os: macos-latest,   cc: clang }
-          - { os: windows-latest, cc: cl }
+          - { os: ubuntu-latest,  cc: gcc,   cmake_flags: "" }
+          - { os: ubuntu-latest,  cc: clang, cmake_flags: "" }
+          - { os: macos-latest,   cc: clang, cmake_flags: "" }
+          # No system SDL2 on Windows: let CMake download and build it.
+          - { os: windows-latest, cc: cl,    cmake_flags: "-DZEROCART_FETCH_SDL2=ON" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install SDL2 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Install SDL2 (macOS)
+        if: runner.os == 'macOS'
+        run: brew install sdl2
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_C_COMPILER=${{ matrix.cc }}
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=${{ matrix.cc }} ${{ matrix.cmake_flags }}
       - name: Build
         run: cmake --build build --config Release
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+
+  # The core and headless runner must also build with no SDL2 at all.
+  core-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DZEROCART_SDL2=OFF
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

@@ -1,5 +1,5 @@
 /*
- * cc0-nes - runs the third-party "nestest" CPU test ROM and compares every
+ * Zerocart - runs the third-party "nestest" CPU test ROM and compares every
  * instruction against its reference log.
  *
  * The ROM and log are NOT part of this repository (they are not CC0). Pass
@@ -7,7 +7,7 @@
  *
  *     nestest_runner path/to/nestest.nes path/to/nestest.log
  *
- * Written in 2026 by the cc0-nes contributors.
+ * Written in 2026 by the Zerocart contributors.
  * To the extent possible under law, the author(s) have dedicated all copyright
  * and related and neighboring rights to this software to the public domain
  * worldwide. This software is distributed without any warranty.

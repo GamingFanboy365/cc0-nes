@@ -59,14 +59,14 @@ Goal: run any ROM without a GUI, for tests and CI.
 - [x] Palette generator (our own NTSC model, CC0); emphasis bits
 - [x] Pixel tests with our own test ROMs, built in C (`tests/test_rom.h`)
 
-## Milestone 4: desktop front-end (first playable)
+## Milestone 4: desktop front-end (first playable) ✅
 
 Goal: NROM games playable with keyboard/gamepad, video and (silent) timing.
 
-- [ ] Front-end using a portable library (SDL, zlib license), fetched at build
-      time, never vendored
-- [ ] Window scaling, pause, reset, frame pacing to 60.0988 Hz
-- [ ] Keyboard and gamepad mapping
+- [x] Front-end using a portable library (SDL2, zlib license), from the system
+      or fetched at build time, never vendored
+- [x] Window scaling, pause, reset, frame pacing to 60.0988 Hz
+- [x] Keyboard and gamepad mapping
 
 ## Milestone 5: APU (sound)
 
@@ -115,9 +115,5 @@ In order of how many games each one unlocks:
 
 ## Open decisions
 
-- **Release name**: whether shipped apps use a name without "NES"
-  (see `TRADEMARKS.md`).
-- **Front-end library**: SDL2 (more existing ports, including console
-  homebrew) or SDL3 (newer API). Both are zlib-licensed.
 - **Own test ROMs**: write them in a 6502 assembler (e.g. ca65, zlib) as a
   build-time tool, or build them from C in the test harness.

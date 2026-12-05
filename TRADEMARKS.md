@@ -39,7 +39,12 @@ UI:
 
 ## This project's own name
 
-We don't claim any trademark in the name "cc0-nes". CC0 covers the code, not
+The emulator is called **Zerocart**: "zero" from CC0, and "cart" for
+cartridge. The name deliberately doesn't use any Nintendo trademark. (The
+GitHub repository is still named `cc0-nes`, which uses "NES" only
+descriptively.)
+
+We don't claim any trademark in the name "Zerocart". CC0 covers the code, not
 the name. If you fork the project, you're welcome to keep or change the name.
 If you ship a modified version, please say clearly that it is modified, so
 problems with your version aren't reported to this project.

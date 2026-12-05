@@ -1,17 +1,24 @@
-# cc0-nes
+# Zerocart
 
-An NES emulator written from scratch and dedicated to the public domain under
+Zerocart (repository `cc0-nes`) is an NES emulator written from scratch and dedicated to the public domain under
 **CC0 1.0 Universal** (see `LICENSE`). Every decision about code, assets,
 dependencies and tests has to keep that dedication valid.
 
 ## Stack and layout
 
+- Goal: run on as many devices as possible; Linux is a first-class target and
+  is tested in CI. Keep platform-specific code out of the core.
+- Names: product "Zerocart", programs `zerocart` / `zerocart-headless`, CMake
+  options and include guards `ZEROCART_*`. Don't put Nintendo trademarks in
+  product names.
 - **C99**, chosen so the core builds on any platform with a C compiler. Keep
   `src/core/` to standard C99 only: no OS headers, no compiler extensions, no
   globals, no dynamic allocation in hot paths. It must also compile as C++.
 - Build with CMake (`cmake -S . -B build && cmake --build build && ctest
   --test-dir build`). A plain `cc -std=c99 src/core/*.c ...` must keep working.
-- `src/core/`: the emulator core (`nes.h` is the public API). `tools/headless/`:
+- `src/core/`: the emulator core (`nes.h` is the public API). `frontends/sdl2/`:
+  desktop app (SDL2 is optional; `-DZEROCART_FETCH_SDL2=ON` downloads it at
+  configure time, never into the repo). `tools/headless/`:
   command-line runner that writes PNG screenshots. `tests/`: self-contained
   unit tests plus runners for external test ROMs, which skip with exit code 77
   when no ROM is given. Build small test cartridges in C with
