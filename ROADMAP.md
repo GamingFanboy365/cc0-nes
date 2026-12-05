@@ -67,6 +67,12 @@ Goal: NROM games playable with keyboard/gamepad, video and (silent) timing.
       or fetched at build time, never vendored
 - [x] Window scaling, pause, reset, frame pacing to 60.0988 Hz
 - [x] Keyboard and gamepad mapping
+- [x] In-window menu with our own CC0 pixel font: file browser, recent
+      games, reset/power-cycle, video and sound settings, remappable keys,
+      gamepad buttons and hotkeys, all saved between runs; 256x240
+      screenshots
+- [ ] Classic menu bar with dropdowns and dialog windows for the desktop
+      (the full-screen menu stays for gamepads and fullscreen)
 
 ## Milestone 5: APU (sound) ✅
 

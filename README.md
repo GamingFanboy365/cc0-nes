@@ -19,7 +19,7 @@ as many devices as possible, with Linux as a first-class platform.
 | Controllers | Standard controller on both ports; Arkanoid paddle (NES and Famicom versions) |
 | APU (sound) | Done: both pulse channels, triangle, noise, DMC samples (with CPU stalls), frame counter and IRQs, non-linear mixer, the console's output filters |
 | Cartridges | iNES and NES 2.0 files; mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3, with its scanline IRQ) and 7 (AxROM) |
-| Front-ends | Desktop app (SDL2: Linux, Windows, macOS); headless runner (PNG screenshots, scripted input) |
+| Front-ends | Desktop app (SDL2: Linux, Windows, macOS) with its own menu, file browser, remappable controls and saved settings; headless runner (PNG screenshots, scripted input) |
 
 ## Building
 
@@ -67,15 +67,30 @@ cc -std=c99 -Isrc/core src/core/*.c tests/cpu_test.c -o cpu_test
 | Arrow keys | D-pad |
 | X / Z | A / B |
 | Enter / Right Shift | Start / Select |
+| Esc | Menu |
 | P | Pause |
-| Ctrl+R | Reset |
+| F5 | Reset |
 | Tab (hold) | Fast-forward |
+| F12 | Screenshot |
 | F11 or Alt+Enter | Fullscreen |
-| Esc | Quit |
 
-Gamepads work automatically, with buttons matching the physical layout. You
-can also drop a ROM file onto the window. `--scale N` sets the window size,
-`--vsync` syncs to the monitor and `--mute` turns sound off.
+All of these can be changed in the menu (Controls), for the keyboard and for
+gamepads. Gamepads work automatically, with buttons matching the physical
+layout; the Guide button (or Back+Start) opens the menu, which also works
+with the mouse.
+
+The menu opens ROMs through its own file browser and keeps a list of recent
+games. It also has reset and power-cycle, video settings (window size,
+fullscreen, hue, saturation, which PPU revision's colours to show) and sound
+settings. You can also drop a ROM file onto the window.
+
+Screenshots are 256x240 PNGs of the game picture alone, without the menu or
+window scaling. Settings and screenshots are kept in your user data folder
+(`~/.local/share/cc0-nes/Zerocart/` on Linux,
+`%APPDATA%\cc0-nes\Zerocart\` on Windows,
+`~/Library/Application Support/cc0-nes/Zerocart/` on macOS) in a readable
+`settings.ini`. `--scale N`, `--fullscreen` and `--mute` change that run
+only; `--vsync` syncs to the monitor.
 
 Games made for the Arkanoid "Vaus" paddle plug it in automatically when the
 ROM's NES 2.0 header asks for it. The mouse turns the knob and the left button

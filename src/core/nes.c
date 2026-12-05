@@ -181,8 +181,14 @@ cart_result nes_load_rom(nes *n, const uint8_t *data, size_t size)
 {
     cart_result r = cart_load(&n->cart, data, size);
     n->rom_loaded = (r == CART_OK);
+    nes_plug_default_inputs(n);
+    nes_set_paddle(n, NES_PADDLE_RANGE / 2u, 0);
+    return r;
+}
 
-    /* Plug in what the game expects (NES 2.0 "default expansion device"). */
+void nes_plug_default_inputs(nes *n)
+{
+    /* What the game expects (NES 2.0 "default expansion device"). */
     n->input[NES_PORT_1] = NES_INPUT_STANDARD;
     n->input[NES_PORT_2] = NES_INPUT_STANDARD;
     n->input[NES_PORT_EXPANSION] = NES_INPUT_NONE;
@@ -190,8 +196,6 @@ cart_result nes_load_rom(nes *n, const uint8_t *data, size_t size)
         n->input[NES_PORT_2] = NES_INPUT_VAUS;
     else if (n->cart.input_device == 0x10u)
         n->input[NES_PORT_EXPANSION] = NES_INPUT_VAUS_FAMICOM;
-    nes_set_paddle(n, NES_PADDLE_RANGE / 2u, 0);
-    return r;
 }
 
 void nes_power(nes *n)

@@ -106,6 +106,8 @@ void nes_set_buttons(nes *n, int port, uint8_t buttons);
  * (from the NES 2.0 header); front-ends can change it afterwards. */
 void nes_set_input(nes *n, int port, nes_input device);
 nes_input nes_get_input(const nes *n, int port);
+/* Plugs in what the loaded game asks for (standard controllers otherwise). */
+void nes_plug_default_inputs(nes *n);
 
 /* Paddle knob position (0..NES_PADDLE_RANGE) and fire button. */
 void nes_set_paddle(nes *n, unsigned position, int fire);

@@ -23,12 +23,21 @@ add_library(zerocart_core
 )
 target_include_directories(zerocart_core PUBLIC src/core)
 
-# Headless runner: plays a ROM with scripted input and writes PNG screenshots.
-add_executable(zerocart-headless
-    tools/headless/main.c
-    tools/headless/png.c
+# Shared by the front-ends: our pixel font, the menu toolkit, a PNG writer.
+# Plain C99 with no platform code, like the core.
+add_library(zerocart_frontend_common
+    frontends/common/font.c
+    frontends/common/png.c
+    frontends/common/ui.c
 )
-target_link_libraries(zerocart-headless PRIVATE zerocart_core)
+target_include_directories(zerocart_frontend_common PUBLIC frontends/common)
+if(MSVC)
+    target_compile_definitions(zerocart_frontend_common PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
+
+# Headless runner: plays a ROM with scripted input and writes PNG screenshots.
+add_executable(zerocart-headless tools/headless/main.c)
+target_link_libraries(zerocart-headless PRIVATE zerocart_core zerocart_frontend_common)
 if(MSVC)
     target_compile_definitions(zerocart-headless PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
@@ -59,8 +68,14 @@ if(ZEROCART_SDL2)
     endif()
 
     if(ZEROCART_SDL2_LIB)
-        add_executable(zerocart frontends/sdl2/main.c)
-        target_link_libraries(zerocart PRIVATE zerocart_core ${ZEROCART_SDL2_LIB})
+        add_executable(zerocart
+            frontends/sdl2/files.c
+            frontends/sdl2/main.c
+            frontends/sdl2/menu.c
+            frontends/sdl2/settings.c
+        )
+        target_link_libraries(zerocart PRIVATE zerocart_core zerocart_frontend_common
+                              ${ZEROCART_SDL2_LIB})
         if(TARGET SDL2::SDL2main)
             target_link_libraries(zerocart PRIVATE SDL2::SDL2main)
         endif()
@@ -88,6 +103,10 @@ if(BUILD_TESTING)
     add_executable(mapper_test tests/mapper_test.c)
     target_link_libraries(mapper_test PRIVATE zerocart_core)
     add_test(NAME mapper_test COMMAND mapper_test)
+
+    add_executable(ui_test tests/ui_test.c)
+    target_link_libraries(ui_test PRIVATE zerocart_frontend_common)
+    add_test(NAME ui_test COMMAND ui_test)
 
     # Opens the desktop app without a real display and runs a few frames.
     if(TARGET zerocart)
