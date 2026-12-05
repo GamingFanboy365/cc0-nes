@@ -534,6 +534,8 @@ void ppu_write_register(ppu *p, unsigned reg, uint8_t value)
         } else {
             p->t = (uint16_t)((p->t & 0xFF00u) | value);
             p->v = p->t;
+            /* Outside rendering the address bus shows v; mappers see it. */
+            cart_ppu_address(p->cart, p->v);
         }
         p->w ^= 1u;
         break;

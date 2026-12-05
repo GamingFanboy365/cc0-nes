@@ -7,7 +7,9 @@ dependencies and tests has to keep that dedication valid.
 ## Stack and layout
 
 - Goal: run on as many devices as possible; Linux is a first-class target and
-  is tested in CI. Keep platform-specific code out of the core.
+  is tested in CI. Keep platform-specific code out of the core. Small
+  devices (Game Boy Advance, Nintendo DS) are planned for later, so keep
+  core memory use bounded and don't add new floating-point work to hot paths.
 - Names: product "Zerocart"; project identifier and repository `cc0-nes`
   (kept on purpose to put the public-domain dedication first, don't rename
   it); programs `zerocart` / `zerocart-headless`, CMake

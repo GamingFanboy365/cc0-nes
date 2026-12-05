@@ -53,9 +53,9 @@ static void test_cart_headers(void)
     CHECK(cart_load(&c, rom.data, sizeof rom.data - 1) == CART_ERR_TRUNCATED);
 
     /* Unsupported mapper. */
-    rom.data[6] = 0x10;
+    rom.data[6] = 0x50; /* MMC5 */
     CHECK(cart_load(&c, rom.data, sizeof rom.data) == CART_ERR_UNSUPPORTED_MAPPER);
-    CHECK(c.mapper == 1);
+    CHECK(c.mapper == 5);
 
     /* Junk in bytes 12-15 (old dumpers): ignore the upper mapper nibble. */
     test_rom_init(&rom, 0);

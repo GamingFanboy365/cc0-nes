@@ -82,11 +82,12 @@ Goal: NROM games playable with keyboard/gamepad, video and (silent) timing.
 
 In order of how many games each one unlocks:
 
-- [ ] 1 MMC1
-- [ ] 2 UxROM
-- [ ] 3 CNROM
-- [ ] 4 MMC3, with its scanline IRQ (PPU A12 edge detection)
-- [ ] 7 AxROM
+- [x] 1 MMC1 (including 512 KB SUROM boards)
+- [x] 2 UxROM
+- [x] 3 CNROM
+- [x] 4 MMC3, with its scanline IRQ (PPU A12 edge detection)
+- [x] 7 AxROM
+- [x] Bus conflicts on discrete boards (NES 2.0 submapper 2)
 - [ ] 9/10 MMC2/MMC4, 11 Color Dreams, 66 GxROM, 71 Camerica
 - [ ] Battery-backed PRG RAM: the core exposes it as a buffer, the front-end
       saves it
@@ -112,6 +113,12 @@ In order of how many games each one unlocks:
 
 - [ ] Web build (WebAssembly via Emscripten)
 - [ ] Mobile and handheld/console homebrew ports, as wanted
+- [ ] Game Boy Advance and Nintendo DS homebrew ports (later). Both have no
+      FPU and little RAM (GBA: 16.78 MHz ARM7, 288 KB; DS: 67 MHz ARM9,
+      4 MB), so the core has to get there first: fixed-point audio instead
+      of `double`, RAM sizes chosen per cartridge instead of fixed maximums,
+      a framebuffer format the port can pick, and probably a faster,
+      less exact build option for the GBA.
 - [ ] Optional: libretro core (in a separate front-end directory, following its
       license terms)
 
@@ -127,6 +134,13 @@ Planned, not started. Mentioned now so earlier work doesn't rule it out.
       header's console-type fields
 - Keep this possible: no hard-coded assumptions that there is exactly one PPU,
   APU or CPU design. Each part stays behind its own interface.
+
+## Later ideas: other systems
+
+Ideas the owner has mentioned for much later, not planned in detail:
+
+- **Super Zerocart**: a separate SNES emulator under the same rules.
+- **Atari 7800 and Sega Genesis**: also mentioned for later.
 
 ## Open decisions
 

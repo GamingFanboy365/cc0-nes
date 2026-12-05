@@ -85,6 +85,10 @@ if(BUILD_TESTING)
     target_link_libraries(system_test PRIVATE zerocart_core)
     add_test(NAME system_test COMMAND system_test)
 
+    add_executable(mapper_test tests/mapper_test.c)
+    target_link_libraries(mapper_test PRIVATE zerocart_core)
+    add_test(NAME mapper_test COMMAND mapper_test)
+
     # Opens the desktop app without a real display and runs a few frames.
     if(TARGET zerocart)
         add_test(NAME frontend_smoke COMMAND zerocart --frames 10)

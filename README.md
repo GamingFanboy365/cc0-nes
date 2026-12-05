@@ -18,7 +18,7 @@ as many devices as possible, with Linux as a first-class platform.
 | Palette | Generated from our own NTSC signal model, with hue/saturation settings |
 | Controllers | Standard controller on both ports |
 | APU (sound) | Done: both pulse channels, triangle, noise, DMC samples (with CPU stalls), frame counter and IRQs, non-linear mixer, the console's output filters |
-| Cartridges | iNES and NES 2.0 files; mapper 0 (NROM) |
+| Cartridges | iNES and NES 2.0 files; mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3, with its scanline IRQ) and 7 (AxROM) |
 | Front-ends | Desktop app (SDL2: Linux, Windows, macOS); headless runner (PNG screenshots, scripted input) |
 
 ## Building

@@ -21,6 +21,7 @@ static void tick(nes *n)
     ppu_tick(&n->ppu);
     ppu_tick(&n->ppu);
     apu_tick(&n->apu);
+    cart_cpu_clock(&n->cart);
     n->cycles++;
     cpu_set_nmi(&n->cpu, n->ppu.nmi_out);
     cpu_set_irq(&n->cpu, CPU_IRQ_APU_FRAME, n->apu.frame_irq);
@@ -163,6 +164,8 @@ void nes_power(nes *n)
     n->strobe = 0;
     n->shift[0] = n->shift[1] = 0;
     n->in_dma = 0;
+    if (n->rom_loaded)
+        cart_power(&n->cart);
     ppu_power(&n->ppu);
     apu_power(&n->apu);
     cpu_power(&n->cpu);
