@@ -14,9 +14,23 @@ endif()
 
 # The emulator core: plain C99, no dependencies, no platform code.
 add_library(cc0nes_core
+    src/core/cart.c
     src/core/cpu.c
+    src/core/nes.c
+    src/core/palette.c
+    src/core/ppu.c
 )
 target_include_directories(cc0nes_core PUBLIC src/core)
+
+# Headless runner: plays a ROM with scripted input and writes PNG screenshots.
+add_executable(cc0nes-headless
+    tools/headless/main.c
+    tools/headless/png.c
+)
+target_link_libraries(cc0nes-headless PRIVATE cc0nes_core)
+if(MSVC)
+    target_compile_definitions(cc0nes-headless PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 
 # Tests
 include(CTest)
@@ -24,6 +38,10 @@ if(BUILD_TESTING)
     add_executable(cpu_test tests/cpu_test.c)
     target_link_libraries(cpu_test PRIVATE cc0nes_core)
     add_test(NAME cpu_test COMMAND cpu_test)
+
+    add_executable(system_test tests/system_test.c)
+    target_link_libraries(system_test PRIVATE cc0nes_core)
+    add_test(NAME system_test COMMAND system_test)
 
     # nestest is a third-party ROM and is not in this repository. Point
     # CC0NES_NESTEST_DIR at a folder holding nestest.nes and nestest.log to

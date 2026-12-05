@@ -11,9 +11,11 @@ dependencies and tests has to keep that dedication valid.
   globals, no dynamic allocation in hot paths. It must also compile as C++.
 - Build with CMake (`cmake -S . -B build && cmake --build build && ctest
   --test-dir build`). A plain `cc -std=c99 src/core/*.c ...` must keep working.
-- `src/core/`: the emulator core. `tests/`: self-contained unit tests plus
-  runners for external test ROMs, which skip with exit code 77 when no ROM is
-  given.
+- `src/core/`: the emulator core (`nes.h` is the public API). `tools/headless/`:
+  command-line runner that writes PNG screenshots. `tests/`: self-contained
+  unit tests plus runners for external test ROMs, which skip with exit code 77
+  when no ROM is given. Build small test cartridges in C with
+  `tests/test_rom.h` instead of using third-party ROMs.
 - Platform front-ends go in their own directories and depend on the core,
   never the other way round.
 - The CPU talks to the rest of the system through read/write callbacks, and
@@ -56,7 +58,11 @@ be either **original work written for this repo** or **already public domain / C
   if absent. Test ROMs we write ourselves can live here under CC0.
 - Color palette: generate it ourselves (e.g. compute it from the NTSC signal
   model) rather than copying a published palette file.
-- No Nintendo artwork, logos, fonts or sounds.
+- No Nintendo artwork, logos, fonts or sounds. That includes screenshots,
+  framebuffer dumps or hashes taken from commercial games: test against our
+  own test ROMs instead.
+- Game files the owner uploads are for local testing only. Read them from where
+  they were uploaded, never copy them into the repo.
 
 ### Trademarks
 - CC0 §4(a) doesn't cover trademarks. "Nintendo", "NES" and "Famicom" are

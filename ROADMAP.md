@@ -20,41 +20,44 @@ on `main`.
   tests. Third-party test ROMs run through runners that skip when the ROM is
   missing (see `CLAUDE.md`).
 
-## Milestone 1: system skeleton and cartridges
+## Milestone 1: system skeleton and cartridges ✅
 
 Goal: the CPU runs real game code from a cartridge.
 
-- [ ] `nes` system struct that owns the CPU, PPU, APU, cartridge and 2 KB RAM;
+- [x] `nes` system struct that owns the CPU, PPU, APU, cartridge and 2 KB RAM;
       bus with mirroring and open-bus behavior
-- [ ] Public API: `load_rom(buffer)`, `reset()`, `run_frame()`,
+- [x] Public API: `load_rom(buffer)`, `reset()`, `run_frame()`,
       `set_buttons()`, framebuffer/audio accessors
-- [ ] iNES and NES 2.0 header parsing, with clear errors for unsupported
+- [x] iNES and NES 2.0 header parsing, with clear errors for unsupported
       files
-- [ ] Mapper interface (CPU/PPU reads and writes, IRQ line, scanline hooks)
-- [ ] Mapper 0 (NROM)
-- [ ] Controllers (`$4016`/`$4017` shift registers)
+- [x] Mapper interface (CPU/PPU reads and writes, IRQ line). Scanline hooks
+      come with MMC3.
+- [x] Mapper 0 (NROM)
+- [x] Controllers (`$4016`/`$4017` shift registers)
 
-## Milestone 2: PPU (first pixels)
+## Milestone 2: PPU (first pixels) ✅
 
-Goal: correct still images, checked with test-ROM screenshots.
+Goal: correct still images, checked with test-ROM screenshots. Mapper 0 games
+now boot and play (no sound). Still to verify against the standard PPU test
+suites in milestone 7.
 
-- [ ] Registers `$2000`–`$2007`, `v/t/x/w` scroll registers, read buffer
-- [ ] Nametable mirroring via the mapper; palette RAM quirks
-- [ ] Dot-by-dot renderer: 341 dots × 262 scanlines, background fetch pipeline
-- [ ] Sprite evaluation, 8×16 sprites, sprite 0 hit, sprite overflow (with its
+- [x] Registers `$2000`–`$2007`, `v/t/x/w` scroll registers, read buffer
+- [x] Nametable mirroring via the mapper; palette RAM quirks
+- [x] Dot-by-dot renderer: 341 dots × 262 scanlines, background fetch pipeline
+- [x] Sprite evaluation, 8×16 sprites, sprite 0 hit, sprite overflow (with its
       hardware bug)
-- [ ] VBlank/NMI timing, including the `$2002` read race
-- [ ] OAM DMA (`$4014`) with correct CPU stall (513/514 cycles)
-- [ ] Odd-frame skipped dot
+- [x] VBlank/NMI timing, including the `$2002` read race
+- [x] OAM DMA (`$4014`) with correct CPU stall (513/514 cycles)
+- [x] Odd-frame skipped dot
 
-## Milestone 3: headless front-end
+## Milestone 3: headless front-end ✅
 
 Goal: run any ROM without a GUI, for tests and CI.
 
-- [ ] `tools/headless`: run N frames, press scripted buttons, write PNG/PPM
+- [x] `tools/headless`: run N frames, press scripted buttons, write PNG/PPM
       screenshots and a framebuffer hash
-- [ ] Palette generator (our own NTSC model, CC0); emphasis bits
-- [ ] Screenshot-hash tests for our own test ROMs
+- [x] Palette generator (our own NTSC model, CC0); emphasis bits
+- [x] Pixel tests with our own test ROMs, built in C (`tests/test_rom.h`)
 
 ## Milestone 4: desktop front-end (first playable)
 
