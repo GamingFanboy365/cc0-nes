@@ -115,6 +115,19 @@ In order of how many games each one unlocks:
 - [ ] Optional: libretro core (in a separate front-end directory, following its
       license terms)
 
+## Milestone 10 (later): multicarts and Famiclone chips
+
+Planned, not started. Mentioned now so earlier work doesn't rule it out.
+
+- [ ] Multicart mappers ("N-in-1" cartridges): more entries in the mapper
+      list, no core changes expected
+- [ ] VT-series Famiclone systems-on-chip (VT02, VT03, VT09, VT32, VT369, ...):
+      extended graphics modes and palettes, extra sound, and on some chips a
+      faster CPU. These need variant PPU/APU/CPU parts, chosen from the NES 2.0
+      header's console-type fields
+- Keep this possible: no hard-coded assumptions that there is exactly one PPU,
+  APU or CPU design. Each part stays behind its own interface.
+
 ## Open decisions
 
 - **Own test ROMs**: write them in a 6502 assembler (e.g. ca65, zlib) as a
