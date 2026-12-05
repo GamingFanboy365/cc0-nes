@@ -113,7 +113,11 @@ src/core/        emulator core: pure C99, no dependencies, no platform code
 frontends/sdl2/  desktop app
 tools/headless/  command-line runner with PNG screenshots
 tests/           unit tests (self-contained) and runners for external test ROMs
+docs/hardware/   how the NES works, explained in our own words (CC0)
 ```
+
+Curious how the console itself works? [docs/hardware/](docs/hardware/README.md)
+walks through the CPU, PPU, sound, controllers and cartridge mappers.
 
 Each front-end lives in its own folder and depends on the core, never the
 other way round. Ports to more devices are added the same way.

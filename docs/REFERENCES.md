@@ -42,4 +42,9 @@ These check our behaviour against real hardware without copying anything:
 - Later (milestone 7): the community test-ROM suites for the PPU, APU and
   mappers, run locally the same way as nestest.
 
+## Hardware notes
+
+[`docs/hardware/`](hardware/README.md) explains how the console works, in our
+own words, from the same sources. It is CC0 like everything else here.
+
 When adding a new component, add a row here at the same time.
