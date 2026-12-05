@@ -69,9 +69,25 @@ fixed set of 64 colours (a few duplicates and blacks, so about 54 distinct).
 The PPU doesn't produce RGB. It produces a composite video signal directly,
 by switching between voltage levels in a square wave whose phase sets the hue.
 That's why there is no single "correct" NES palette: the colours you see
-depend on the TV's decoder. Zerocart computes its palette from a model of that
-signal and decodes it the way a TV would, with hue and saturation knobs
-(`src/core/palette.c`).
+depend on the TV's decoder. What *is* fixed is the signal, and it has been
+measured:
+
+- each luma row has a low and a high voltage, and a hue is a square wave
+  between them, high for half of each colour cycle;
+- hue 8 has the same phase as the colour burst, and each hue step is 30
+  degrees;
+- the emphasis bits lower the voltage by roughly a fifth during their half
+  of the cycle;
+- brighter signals leave the chip slightly later, which turns the hue of each
+  brighter row by a few degrees ("differential phase": about 5 degrees per
+  row on the common 2C02G revision, half that on the older 2C02E).
+
+A standard TV measures brightness from the blanking level and sets its colour
+gain so the burst has a standard strength. The NES's burst is stronger than
+the standard asks for, so a correctly adjusted TV shows NES colours a little
+calmer than a naive decode would. Zerocart rebuilds the measured signal and
+decodes it exactly that way (`src/core/palette.c`); hue and saturation knobs
+are there for matching a particular TV.
 
 ## The registers
 

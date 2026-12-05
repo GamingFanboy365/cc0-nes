@@ -15,7 +15,7 @@ as many devices as possible, with Linux as a first-class platform.
 |---|---|
 | CPU (2A03) | Done: all 256 opcodes, cycle-exact bus accesses, NMI/IRQ timing. Passes `nestest`. |
 | PPU (2C02) | Done: dot-by-dot rendering, sprites, sprite 0 hit, scrolling, NMI timing, OAM DMA |
-| Palette | Generated from our own NTSC signal model, with hue/saturation settings |
+| Palette | Generated from the 2C02's measured video signal (including its hue skew per brightness row) decoded like a standard NTSC TV; adjustable hue/saturation |
 | Controllers | Standard controller on both ports; Arkanoid paddle (NES and Famicom versions) |
 | APU (sound) | Done: both pulse channels, triangle, noise, DMC samples (with CPU stalls), frame counter and IRQs, non-linear mixer, the console's output filters |
 | Cartridges | iNES and NES 2.0 files; mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3, with its scanline IRQ) and 7 (AxROM) |

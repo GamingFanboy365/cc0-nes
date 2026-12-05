@@ -18,12 +18,19 @@ extern "C" {
 
 #define PALETTE_SIZE 512 /* 64 colors x 8 emphasis combinations */
 
-/* The same knobs a TV has. palette_default_settings() gives the defaults. */
+/* Differential phase of the PPU revisions, in degrees per palette row
+ * (published estimates). The 2C02G is the common late revision. */
+#define PALETTE_SKEW_2C02G (-5.0)
+#define PALETTE_SKEW_2C02E (-2.5)
+
+/* The knobs a TV has, plus which PPU revision to model. The defaults from
+ * palette_default_settings() are neutral: a standard TV, a 2C02G. */
 typedef struct palette_settings {
-    double hue;        /* degrees; negative turns blues away from purple */
-    double saturation; /* 1.0 = as decoded */
+    double hue;        /* degrees added by the TV, 0.0 = none */
+    double saturation; /* 1.0 = standard */
     double brightness; /* added to luma, 0.0 = none */
     double contrast;   /* luma multiplier, 1.0 = none */
+    double phase_skew; /* chip's hue turn per row, degrees */
 } palette_settings;
 
 palette_settings palette_default_settings(void);
